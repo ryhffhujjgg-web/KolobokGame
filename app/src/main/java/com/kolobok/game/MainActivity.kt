@@ -17,7 +17,7 @@ class MainActivity : AppCompatActivity() {
         webView = WebView(this)
         setContentView(webView)
 
-        // Включаем поддержку JavaScript и локального хранилища (для сохранений игры)
+        // Включаем поддержку JavaScript и сохранений
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.useWideViewPort = true
