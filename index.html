@@ -2687,7 +2687,7 @@ function drawWitch(c, w) {
   c.restore();
   c.restore();
 }
-// ==================== БОССЫ ====================
+  // ==================== БОССЫ ====================
 function drawBossWolfAlpha(c) {
   const x = boss.x - camera;
   const br = Math.sin(boss.t * .08) * 3;
@@ -4504,28 +4504,6 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('pagehide', saveProgress);
 window.addEventListener('pointerdown', () => A.resume(), {once: true});
-  // Обработчик для кнопки "Новая игра"
-const btnNew = document.getElementById("btn-new");
-if (btnNew) {
-    btnNew.addEventListener("click", () => {
-        if (confirm("Начать новую игру? Старое сохранение будет удалено.")) {
-            localStorage.clear(); // Удаляем старое сохранение
-            window.location.reload(); // Перезагружаем страницу (игра начнется с 1 уровня)
-        }
-    });
-}
-
-// Обработчик для кнопки "Продолжить" (на всякий случай, если её тоже нет)
-const btnContinue = document.getElementById("btn-continue");
-if (btnContinue) {
-    btnContinue.addEventListener("click", () => {
-        document.getElementById("menu-screen").classList.add("hidden");
-        document.getElementById("game-wrap").style.display = "flex";
-        document.getElementById("controls-panel").style.display = "flex";
-        // Если у вас есть функция запуска игры, она должна быть здесь
-        // Например: startGameLoop(); 
-    });
-}
 </script>
 </body>
 </html>
