@@ -398,7 +398,8 @@ const H = canvas.height;
 const GROUND_Y = 470;
 const LEVEL_WIDTH = 2400;
 const TOTAL_LEVELS = 20;
-const SAVE_KEY = 'kolobok_ultimate_v10';
+const SAVE_KEY = 'kolobok_ultimate_v11';
+const LEGACY_SAVE_KEY = 'kolobok_ultimate_v10';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1053,6 +1054,10 @@ function lookAt(e) {
 }
 
 function spawnParticles(x, y, color, count, speed = 6, size = 3, gravity) {
+  // Ограничиваем число частиц, чтобы длинные уровни не перегружали мобильные устройства.
+  const particleLimit = 260;
+  if (particles.length > particleLimit) particles.splice(0, particles.length - particleLimit);
+  count = Math.min(count, particleLimit - particles.length);
   for (let i = 0; i < count; i++) {
     particles.push({
       x: x,
@@ -2687,7 +2692,7 @@ function drawWitch(c, w) {
   c.restore();
   c.restore();
 }
-  // ==================== БОССЫ ====================
+// ==================== БОССЫ ====================
 function drawBossWolfAlpha(c) {
   const x = boss.x - camera;
   const br = Math.sin(boss.t * .08) * 3;
@@ -3388,11 +3393,29 @@ function makeLevel() {
     if (world % 4 >= 2) bears.push(initAnim({x: 1350, y: GROUND_Y - 30, vx: .6, vy: 0, hp: 3, maxHp: 3, alive: true, onGround: true, facing: 1, throwTimer: 140, hurtFlash: 0}));
   }
   for (let i = 0; i < 3; i++) gopniks.push(initAnim({x: 600 + i * 500, y: GROUND_Y - 20, vx: .8, vy: 0, min: 550 + i * 500, max: 650 + i * 500, alive: true, onGround: true, facing: 1, shootTimer: 120 + i * 40}));
-  platforms = [{x: 260, y: GROUND_Y - 75, w: 120, h: 16}, {x: 570, y: GROUND_Y - 110, w: 135, h: 16}, {x: 900, y: GROUND_Y - 80, w: 140, h: 16}, {x: 1250, y: GROUND_Y - 115, w: 150, h: 16}, {x: 1590, y: GROUND_Y - 80, w: 130, h: 16}, {x: 1900, y: GROUND_Y - 110, w: 150, h: 16}];
+  const platformBase = [
+    {x: 260, y: GROUND_Y - 75, w: 120, h: 16},
+    {x: 570, y: GROUND_Y - 110, w: 135, h: 16},
+    {x: 900, y: GROUND_Y - 80, w: 140, h: 16},
+    {x: 1250, y: GROUND_Y - 115, w: 150, h: 16},
+    {x: 1590, y: GROUND_Y - 80, w: 130, h: 16},
+    {x: 1900, y: GROUND_Y - 110, w: 150, h: 16}
+  ];
+  // Небольшая детерминированная перестановка платформ для каждого мира:
+  // после загрузки уровень остаётся одинаковым, а новые миры ощущаются иначе.
+  platforms = platformBase.map((p, i) => {
+    const shift = ((world * 19 + i * 23) % 57) - 28;
+    const heightShift = (((world + i * 2) % 3) - 1) * 13;
+    let x = clamp(p.x + shift, 210, LEVEL_WIDTH - p.w - 180);
+    if (gaps.some(g => x + p.w > g.x - 25 && x < g.x + g.w + 25)) x = clamp(x + 95, 210, LEVEL_WIDTH - p.w - 180);
+    return {x, y: clamp(p.y + heightShift, 260, GROUND_Y - 45), w: p.w, h: p.h};
+  });
   for (let i = 0; i < 13; i++) {
-    const sx = 240 + i * 165;
-    if (gaps.some(g => sx > g.x - 10 && sx < g.x + g.w + 10)) continue;
-    stars.push({x: sx, y: i % 2 === 0 ? GROUND_Y - 140 : GROUND_Y - 50, taken: false});
+    let sx = 240 + i * 165 + (((world * 13 + i * 7) % 49) - 24);
+    if (gaps.some(g => sx > g.x - 10 && sx < g.x + g.w + 10)) sx += 115;
+    if (sx > LEVEL_WIDTH - 100) continue;
+    const sy = (i % 2 === 0 ? GROUND_Y - 140 : GROUND_Y - 50) - ((world + i) % 3) * 12;
+    stars.push({x: sx, y: sy, taken: false});
   }
   const bossHp = isBossLevel() ? 10 + Math.floor(world / 5) * 5 : 10;
   boss = initAnim({x: 2180, y: GROUND_Y - 45, vx: 1.2, vy: 0, hp: bossHp, maxHp: bossHp, alive: true, shootTimer: 100, jumpTimer: 90, facing: -1, hurtFlash: 0, isBossLevel: isBossLevel()});
@@ -3408,49 +3431,115 @@ function isOverGap(x) {
 }
 
 function saveProgress() {
+  if (!player) return;
   try {
+    const snapshot = {
+      player: {
+        x: player.x, y: player.y, vx: player.vx, vy: player.vy,
+        health: player.health, facing: player.facing,
+        invincible: player.invincible, jumpsLeft: player.jumpsLeft
+      },
+      boss: boss,
+      bossBattle: bossBattle,
+      enemies: enemies,
+      witches: witches,
+      lizards: lizards,
+      bears: bears,
+      gopniks: gopniks,
+      mermaids: mermaids,
+      sharks: sharks,
+      trees: trees,
+      rat: rat,
+      stars: stars,
+      pickups: pickups,
+      gaps: gaps,
+      platforms: platforms,
+      lastSafeX: lastSafeX,
+      frame: frame,
+      gamePhase: gamePhase,
+      cut: cut
+    };
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      version: 10,
+      version: 11,
       world: world,
       totalStars: totalStars,
       lastSafeX: lastSafeX,
       currentWeapon: currentWeapon,
       musicOn: A.musicOn,
       sfxOn: A.sfxOn,
-      player: {x: player.x, y: player.y, health: player.health, facing: player.facing},
+      player: snapshot.player,
+      state: snapshot,
       bossBattle: bossBattle,
       gameOver: gameOver,
       victory: victory
     }));
-  } catch (e) {}
+    lastSaveFrame = frame;
+  } catch (e) {
+    // Если хранилище переполнено или недоступно, игра продолжает работать.
+  }
 }
 
 function loadProgress() {
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(LEGACY_SAVE_KEY);
     if (!raw) return false;
     const d = JSON.parse(raw);
-    if (!d || d.version !== 10 || !Number.isInteger(d.world) || d.world < 0 || d.world >= TOTAL_LEVELS) return false;
+    if (!d || ![10, 11].includes(d.version) ||
+        !Number.isInteger(d.world) || d.world < 0 || d.world >= TOTAL_LEVELS) return false;
+
     world = d.world;
     totalStars = Math.max(0, Number(d.totalStars) || 0);
-    lastSafeX = Number(d.lastSafeX) || 70;
+    lastSafeX = clamp(Number(d.lastSafeX) || 70, 19, LEVEL_WIDTH - 20);
     if (['minigun', 'shotgun', 'ak47'].includes(d.currentWeapon)) currentWeapon = d.currentWeapon;
     A.musicOn = d.musicOn !== false;
     A.sfxOn = d.sfxOn !== false;
+
+    // Сначала создаём обычный уровень, затем накладываем сохранённое состояние.
     makeLevel();
-    if (d.player) {
-      player.x = clamp(Number(d.player.x) || 70, 19, LEVEL_WIDTH - 20);
-      player.y = clamp(Number(d.player.y) || GROUND_Y - 19, 30, GROUND_Y - 5);
-      player.health = clamp(Number(d.player.health) || 3, 1, 3);
-      player.facing = d.player.facing === -1 ? -1 : 1;
+
+    const st = d.state && typeof d.state === 'object' ? d.state : null;
+    const savedPlayer = st && st.player ? st.player : d.player;
+    if (savedPlayer) {
+      player.x = clamp(Number(savedPlayer.x) || 70, 19, LEVEL_WIDTH - 20);
+      player.y = clamp(Number(savedPlayer.y) || GROUND_Y - 19, 20, H - 19);
+      player.health = clamp(Number.isFinite(Number(savedPlayer.health)) ? Number(savedPlayer.health) : 3, 0, 3);
+      player.facing = savedPlayer.facing === -1 ? -1 : 1;
       player.vx = 0;
       player.vy = 0;
-      player.invincible = 0;
+      player.invincible = Math.max(0, Number(savedPlayer.invincible) || 0);
+      player.jumpsLeft = clamp(Number(savedPlayer.jumpsLeft) || 0, 0, player.maxJumps);
     }
-    bossBattle = d.bossBattle === true;
-    gameOver = d.gameOver === true;
+
+    if (st) {
+      const restoreArray = (key, fallback) =>
+        Array.isArray(st[key]) ? st[key] : fallback;
+      enemies = restoreArray('enemies', enemies);
+      witches = restoreArray('witches', witches);
+      lizards = restoreArray('lizards', lizards);
+      bears = restoreArray('bears', bears);
+      gopniks = restoreArray('gopniks', gopniks);
+      mermaids = restoreArray('mermaids', mermaids);
+      sharks = restoreArray('sharks', sharks);
+      trees = restoreArray('trees', trees);
+      stars = restoreArray('stars', stars);
+      pickups = restoreArray('pickups', pickups);
+      gaps = restoreArray('gaps', gaps);
+      platforms = restoreArray('platforms', platforms);
+      if (st.boss && typeof st.boss === 'object') boss = st.boss;
+      if (st.rat && typeof st.rat === 'object') rat = st.rat;
+      if (Number.isFinite(Number(st.lastSafeX))) lastSafeX = clamp(Number(st.lastSafeX), 19, LEVEL_WIDTH - 20);
+      if (Number.isFinite(Number(st.frame))) frame = Math.max(0, Number(st.frame));
+      if (st.cut && typeof st.cut === 'object') cut = st.cut;
+      if (['playing', 'cutscene'].includes(st.gamePhase)) gamePhase = st.gamePhase;
+      bossBattle = st.bossBattle === true;
+    } else {
+      bossBattle = d.bossBattle === true;
+    }
+
+    gameOver = d.gameOver === true || player.health <= 0;
     victory = d.victory === true;
     camera = clamp(player.x - W * .38, 0, LEVEL_WIDTH - W);
+    lastSaveFrame = frame;
     updateInfo();
     syncUI();
     return true;
@@ -3462,6 +3551,7 @@ function loadProgress() {
 function deleteSave() {
   try {
     localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(LEGACY_SAVE_KEY);
   } catch (e) {}
 }
 
@@ -3512,7 +3602,7 @@ function startShoot() {
   if (currentWeapon === 'shotgun') shootShotgun();
   else if (!minigunInterval) {
     shootAuto();
-    minigunInterval = setInterval(shootAuto, currentWeapon === 'minigun' ? 80 : 100);
+    minigunInterval = setInterval(shootAuto, currentWeapon === 'minigun' ? 115 : 150);
   }
 }
 
@@ -3542,7 +3632,7 @@ function shootAuto() {
     return;
   }
   const now = Date.now();
-  if (now - (player.lastShot || 0) < 50) return;
+  if (now - (player.lastShot || 0) < (currentWeapon === 'minigun' ? 105 : 135)) return;
   player.lastShot = now;
   if (currentWeapon === 'minigun') {
     bullets.push({x: player.x + player.facing * 30, y: player.y - 7 + rnd(-3, 3), vx: player.facing * 11, vy: rnd(-.4, .4), life: 100});
@@ -4135,375 +4225,4 @@ function updateBullets() {
     }
     for (const w of witches) {
       if (w.alive && Math.abs(b.x - w.x) < 35 && Math.abs(b.y - w.y) < 40) {
-        w.alive = false;
-        b.life = 0;
-        if (Math.random() < .35) pickups.push({x: w.x, y: w.y, type: 'apple'});
-        killReward(w.x, w.y, 2, 'Ай!');
-      }
-    }
-    for (const l of lizards) {
-      if (l.alive && Math.abs(b.x - l.x) < 30 && Math.abs(b.y - l.y) < 26) {
-        l.alive = false;
-        b.life = 0;
-        killReward(l.x, l.y, 1, 'Ай!');
-      }
-    }
-    for (const br of bears) {
-      if (br.alive && Math.abs(b.x - br.x) < 32 && Math.abs(b.y - br.y) < 34) {
-        br.hp--;
-        br.hurtFlash = 20;
-        b.life = 0;
-        SFX.hit();
-        spawnParticles(br.x, br.y, '#ff5555', 5, 4, 2);
-        if (br.hp <= 0) {
-          br.alive = false;
-          pickups.push({x: br.x, y: br.y - 30, type: 'shield'});
-          killReward(br.x, br.y, 5, 'Ай!');
-        }
-        saveProgress();
-      }
-    }
-    for (const m of mermaids) {
-      if (m.alive && Math.abs(b.x - m.x) < 30 && Math.abs(b.y - m.y) < 32) {
-        m.alive = false;
-        b.life = 0;
-        killReward(m.x, m.y, 2, 'Ай!');
-      }
-    }
-    for (const s of sharks) {
-      if (s.alive && Math.abs(b.x - s.x) < 40 && Math.abs(b.y - s.y) < 30) {
-        s.alive = false;
-        b.life = 0;
-        killReward(s.x, s.y, 2, 'Ай!');
-      }
-    }
-    for (const t of trees) {
-      if (t.alive && Math.abs(b.x - t.x) < 40 && Math.abs(b.y - t.y) < 50) {
-        t.hp--;
-        b.life = 0;
-        spawnParticles(t.x, t.y, '#5cff5c', 10, 5, 3);
-        SFX.hit();
-        t.sq = 1.1;
-        t.st = .92;
-        if (t.hp <= 0) {
-          t.alive = false;
-          killReward(t.x, t.y, 3, 'Ай!');
-        }
-        saveProgress();
-      }
-    }
-    if (boss && boss.isBossLevel && bossBattle && boss.alive && Math.abs(b.x - boss.x) < 45 && Math.abs(b.y - boss.y) < 52) {
-      boss.hp--;
-      boss.hurtFlash = 12;
-      b.life = 0;
-      SFX.hit();
-      spawnParticles(boss.x, boss.y, '#ff5555', 8, 5, 3);
-      if (boss.hp <= 0) defeatBoss();
-      saveProgress();
-    }
-  }
-  bullets = bullets.filter(b => b.life > 0 && b.x > -100 && b.x < LEVEL_WIDTH + 100 && b.y < H + 60 && b.y > -60);
-  for (const b of enemyBullets) {
-    b.x += b.vx;
-    b.y += b.vy;
-    if (b.grav) b.vy += b.grav;
-    b.life--;
-    b.angle = Math.atan2(b.vy, b.vx);
-    if (Math.abs(b.x - player.x) < 25 && Math.abs(b.y - player.y) < 25) {
-      b.life = 0;
-      hurtPlayer();
-    }
-  }
-  enemyBullets = enemyBullets.filter(b => b.life > 0 && b.y < H + 80);
-}
-
-function updatePickups() {
-  for (let i = pickups.length - 1; i >= 0; i--) {
-    const p = pickups[i];
-    if (Math.abs(player.x - p.x) < 32 && Math.abs(player.y - p.y) < 34) {
-      if (p.type === 'apple') {
-        player.health = Math.min(3, player.health + 1);
-        addFloatingText(player.x - camera, player.y - 44, '+1 ❤️', '#ff6b6b');
-      } else if (p.type === 'lightning') {
-        player.lastShot = Date.now() - 300;
-        playerDashCooldown = 0;
-        addFloatingText(player.x - camera, player.y - 44, 'БЫСТРО!', '#4ac8ff');
-      } else {
-        player.invincible = 200;
-        addFloatingText(player.x - camera, player.y - 44, 'ЩИТ!', '#7fe07f');
-      }
-      SFX.pickup();
-      spawnParticles(p.x, p.y, '#fff6a0', 10, 4, 2, .05);
-      pickups.splice(i, 1);
-      updateInfo();
-      saveProgress();
-    }
-  }
-}
-
-function updateStars() {
-  for (const s of stars) {
-    if (!s.taken && Math.abs(player.x - s.x) < 32 && Math.abs(player.y - s.y) < 42) {
-      s.taken = true;
-      totalStars++;
-      addFloatingText(player.x - camera, player.y - 44, '+1 ⭐', '#ffd700');
-      spawnParticles(s.x, s.y, '#ffe45a', 8, 4, 2, .05);
-      SFX.star();
-      updateInfo();
-      saveProgress();
-    }
-  }
-}
-
-function checkLevelEnd() {
-  if (isTransitioning || gameOver || victory || gamePhase === 'cutscene') return;
-  const hutX = LEVEL_WIDTH - 140;
-  if (player.x > hutX + 40 && player.x < hutX + 90) {
-    if (boss && boss.isBossLevel && boss.alive) {
-      player.x = hutX + 38;
-      say('Сначала одолей ' + getBossName() + '!', VOICE.fox);
-      return;
-    }
-    isTransitioning = true;
-    stopShoot();
-    say('В избушку!', VOICE.hero);
-    sound(880, .3, 'sine', .1);
-    spawnParticles(player.x, player.y, '#fff', 20, 6, 3, .02);
-    setTimeout(() => {
-      if (world < TOTAL_LEVELS - 1) {
-        world++;
-        makeLevel();
-        say('Мир ' + (world + 1) + ': ' + worlds[world].name + (isBossLevel() ? '! БОСС!' : ''), VOICE.narr);
-        musicStart();
-        startAmbient();
-        saveProgress();
-        isTransitioning = false;
-      } else {
-        victory = true;
-        musicStop();
-        say('Победа! Колобок спас лес!', VOICE.narr);
-        saveProgress();
-        isTransitioning = false;
-      }
-    }, 1000);
-  }
-  if (boss && boss.isBossLevel && bossBattle && boss.alive && player.x > 2110) player.x = 2110;
-}
-
-function update() {
-  if (gameOver) {
-    draw();
-    gameLoopRunning = false;
-    return;
-  }
-  if (gamePhase === 'cutscene') {
-    cut.timer++;
-    updateEffects();
-    updateWeather();
-    draw();
-    requestAnimationFrame(update);
-    return;
-  }
-  if (victory) {
-    draw();
-    gameLoopRunning = false;
-    return;
-  }
-  frame++;
-  updatePlayer();
-  updateEnemies();
-  updateWitches();
-  updateLizards();
-  updateBears();
-  updateGopniks();
-  updateMermaidsSharks();
-  updateTrees();
-  updateBoss();
-  updateBullets();
-  updateRat();
-  updateStars();
-  updatePickups();
-  updateEffects();
-  updateWeather();
-  checkLevelEnd();
-  updateInfo();
-  draw();
-  if (frame - lastSaveFrame >= 90) {
-    saveProgress();
-    lastSaveFrame = frame;
-  }
-  requestAnimationFrame(update);
-}
-
-function startGameLoop() {
-  if (gameLoopRunning) return;
-  gameLoopRunning = true;
-  requestAnimationFrame(update);
-}
-
-document.addEventListener('keydown', e => {
-  if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space'].includes(e.code)) e.preventDefault();
-  A.resume();
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
-  if ((e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') && !e.repeat) jump();
-  if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
-  if ((e.code === 'KeyJ' || e.code === 'KeyF') && !e.repeat) startShoot();
-  if ((e.code === 'ShiftLeft' || e.code === 'KeyK') && !e.repeat) dash();
-  if (e.code === 'KeyM' && !e.repeat) musicToggle();
-});
-
-document.addEventListener('keyup', e => {
-  if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
-  if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
-  if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
-  if (e.code === 'KeyJ' || e.code === 'KeyF') stopShoot();
-});
-
-function bindHold(id, key) {
-  const b = document.getElementById(id);
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    A.resume();
-    keys[key] = true;
-    try { b.setPointerCapture(e.pointerId); } catch (x) {}
-  });
-  const rel = e => {
-    e.preventDefault();
-    keys[key] = false;
-  };
-  b.addEventListener('pointerup', rel);
-  b.addEventListener('pointercancel', rel);
-  b.addEventListener('lostpointercapture', () => keys[key] = false);
-  b.addEventListener('contextmenu', e => e.preventDefault());
-}
-
-bindHold('left', 'left');
-bindHold('right', 'right');
-
-function bindPress(id, down, up) {
-  const b = document.getElementById(id);
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    A.resume();
-    down();
-    try { b.setPointerCapture(e.pointerId); } catch (x) {}
-  });
-  const stop = e => {
-    e.preventDefault();
-    if (up) up();
-  };
-  b.addEventListener('pointerup', stop);
-  b.addEventListener('pointercancel', stop);
-  b.addEventListener('lostpointercapture', stop);
-  b.addEventListener('contextmenu', e => e.preventDefault());
-}
-
-bindPress('shoot', startShoot, stopShoot);
-bindPress('jump', () => {
-  jump();
-  keys.up = true;
-}, () => keys.up = false);
-bindPress('dash', dash);
-
-document.querySelectorAll('.weapon-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    stopShoot();
-    currentWeapon = btn.dataset.weapon;
-    syncUI();
-    A.resume();
-    sound(700, .06, 'triangle', .06);
-    saveProgress();
-  });
-});
-
-document.getElementById('btn-music').addEventListener('click', musicToggle);
-document.getElementById('btn-sfx').addEventListener('click', sfxToggle);
-
-const hasSave = loadProgress();
-if (!hasSave) {
-  document.getElementById('btn-continue').style.display = 'none';
-  makeLevel();
-}
-syncUI();
-draw();
-
-function enterGame() {
-  A.resume();
-  menuScreen.classList.add('hidden');
-  musicStart();
-  startAmbient();
-  draw();
-  startGameLoop();
-}
-
-document.getElementById('btn-continue').addEventListener('click', () => {
-  loadProgress();
-  syncUI();
-  enterGame();
-  say('Продолжаем приключение!', VOICE.hero);
-});
-
-document.getElementById('btn-new').addEventListener('click', () => {
-  if (!confirm('Начать новую игру? Старое сохранение будет удалено.')) return;
-  deleteSave();
-  world = 0;
-  totalStars = 0;
-  gameOver = false;
-  victory = false;
-  frame = 0;
-  lastSaveFrame = 0;
-  keys = {};
-  makeLevel();
-  enterGame();
-  say('Новое приключение начинается!', VOICE.narr);
-  saveProgress();
-});
-
-document.getElementById('restart').addEventListener('click', () => {
-  if (!confirm('Начать игру заново? Старое сохранение будет удалено.')) return;
-  deleteSave();
-  world = 0;
-  totalStars = 0;
-  gameOver = false;
-  victory = false;
-  frame = 0;
-  lastSaveFrame = 0;
-  keys = {};
-  stopShoot();
-  gamePhase = 'playing';
-  makeLevel();
-  A.resume();
-  musicStart();
-  startAmbient();
-  say('Новое приключение начинается!', VOICE.narr);
-  saveProgress();
-  startGameLoop();
-});
-
-document.addEventListener('contextmenu', e => {
-  if (e.target.tagName === 'BUTTON' || e.target.tagName === 'CANVAS') e.preventDefault();
-});
-
-function pauseAudioKeys() {
-  keys.left = keys.right = keys.up = false;
-  stopShoot();
-  saveProgress();
-}
-
-window.addEventListener('blur', pauseAudioKeys);
-
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    pauseAudioKeys();
-    if (A.ctx && A.ctx.state === 'running') A.ctx.suspend();
-  } else if (A.ctx) {
-    A.resume();
-  }
-});
-
-window.addEventListener('pagehide', saveProgress);
-window.addEventListener('pointerdown', () => A.resume(), {once: true});
-</script>
-</body>
-</html>
+   
