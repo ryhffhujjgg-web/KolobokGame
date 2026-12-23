@@ -3504,6 +3504,7 @@ const Kolobok3D = (() => {
     'uniform mat4 uModel;',
     'uniform mat4 uView;',
     'uniform float uTime;',
+    'uniform float uMaterial;',
     'varying float vFog;',
     'varying float vLight;',
     'varying vec3 vWorld;',
@@ -3540,8 +3541,14 @@ const Kolobok3D = (() => {
     ' float spec=pow(max(dot(n,h),0.0),30.0)*0.20;',
     ' float rim=pow(1.0-max(dot(n,v),0.0),2.2)*0.16;',
     ' float grain=sin(vWorld.x*17.0+sin(vWorld.z*11.0))*sin(vWorld.y*19.0)*0.012;',
+    ' float macro=sin(vWorld.x*2.7+sin(vWorld.z*1.8))*cos(vWorld.z*3.1-vWorld.x*0.7);',
+    ' float micro=sin(vWorld.x*31.0+vWorld.z*23.0)*sin(vWorld.z*37.0-vWorld.x*13.0);',
     ' vec3 base=uColor*(0.43+0.57*diffuse);',
-    ' base+=vec3(spec)+uColor*rim+vec3(grain);',
+    ' if(uMaterial>0.5 && uMaterial<1.5){',
+    '   float fleck=step(0.79,fract(sin(dot(floor(vWorld.xz*5.0),vec2(12.9898,78.233)))*43758.5453));',
+    '   base*=0.94+macro*0.055+micro*0.018;',
+    '   base+=uColor*fleck*0.075+uColor*grain;',
+    ' } else { base*=1.0+micro*0.008; base+=vec3(spec)+uColor*rim+vec3(grain); }',
     ' float haze=smoothstep(0.58,1.0,vFog);',
     ' vec3 c=mix(base,uFogColor,vFog);',
     ' c=mix(c,uFogColor+vec3(0.035,0.045,0.065),haze*0.22);',
@@ -3553,7 +3560,7 @@ const Kolobok3D = (() => {
   const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)||'shader link error');
   gl.useProgram(program);
-  const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),mvp:gl.getUniformLocation(program,'uMVP'),model:gl.getUniformLocation(program,'uModel'),view:gl.getUniformLocation(program,'uView'),color:gl.getUniformLocation(program,'uColor'),fog:gl.getUniformLocation(program,'uFogColor'),time:gl.getUniformLocation(program,'uTime')};
+  const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),mvp:gl.getUniformLocation(program,'uMVP'),model:gl.getUniformLocation(program,'uModel'),view:gl.getUniformLocation(program,'uView'),color:gl.getUniformLocation(program,'uColor'),fog:gl.getUniformLocation(program,'uFogColor'),time:gl.getUniformLocation(program,'uTime'),material:gl.getUniformLocation(program,'uMaterial')};
   function mesh(data,indices){const p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);return {p,ib,count:indices.length};}
   function sphere(lat,lon){const d=[],ix=[];for(let y=0;y<=lat;y++){const v=y/lat,phi=v*Math.PI;for(let x=0;x<=lon;x++){const u=x/lon,theta=u*Math.PI*2,nx=-Math.cos(theta)*Math.sin(phi),ny=Math.cos(phi),nz=Math.sin(theta)*Math.sin(phi);d.push(nx,ny,nz,nx,ny,nz);}}for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=y*(lon+1)+x,b=a+lon+1;ix.push(a,b,a+1,b,b+1,a+1);}return mesh(d,ix);}
   function cube(){const d=[],ix=[];const faces=[[[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],[[0,0,-1],[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]]],[[1,0,0],[[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]]],[[-1,0,0],[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]]],[[0,1,0],[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]]],[[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]]];for(let f=0;f<faces.length;f++){const base=d.length/6,n=faces[f][0],v=faces[f][1];for(let j=0;j<4;j++)d.push(v[j][0],v[j][1],v[j][2],n[0],n[1],n[2]);ix.push(base,base+1,base+2,base,base+2,base+3);}return mesh(d,ix);}
@@ -3566,7 +3573,7 @@ const Kolobok3D = (() => {
   function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0];}
   function lookAt(eye,center,up){let zx=eye[0]-center[0],zy=eye[1]-center[1],zz=eye[2]-center[2],l=Math.hypot(zx,zy,zz)||1;zx/=l;zy/=l;zz/=l;let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;l=Math.hypot(xx,xy,xz)||1;xx/=l;xy/=l;xz/=l;const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;return [xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*eye[0]+xy*eye[1]+xz*eye[2]),-(yx*eye[0]+yy*eye[1]+yz*eye[2]),-(zx*eye[0]+zy*eye[1]+zz*eye[2]),1];}
   function hex(h){const n=parseInt(String(h||'#72a9ce').replace('#',''),16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
-  function draw(name,x,y,z,sx,sy,sz,color,rot){const m=model(x,y,z,sx,sy,sz,rot||0);gl.uniformMatrix4fv(loc.model,false,new Float32Array(m));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(mul(vp,m)));gl.uniform3fv(loc.color,new Float32Array(color));const g=meshes[name];gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.vertexAttribPointer(loc.pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.ib);gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);}
+  function draw(name,x,y,z,sx,sy,sz,color,rot){const m=model(x,y,z,sx,sy,sz,rot||0);gl.uniformMatrix4fv(loc.model,false,new Float32Array(m));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(mul(vp,m)));gl.uniform3fv(loc.color,new Float32Array(color));gl.uniform1f(loc.material,name==='terrain'?1.0:(name==='sphere'?2.0:0.0));const g=meshes[name];gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.vertexAttribPointer(loc.pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.ib);gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);}
   gl.enableVertexAttribArray(loc.pos);gl.enableVertexAttribArray(loc.normal);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
   let vp=I(),view=I(),proj=I(),lastW=0,lastH=0,frameNo=0,cameraX=0;
   function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.35),w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(w!==lastW||h!==lastH){lastW=w;lastH=h;canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);proj=perspective(0.88,w/h,0.1,100);}}
