@@ -3631,18 +3631,18 @@ const Kolobok3D = (() => {
         draw('sphere',x-.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);draw('sphere',x+.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);
         draw('cube',x-.15,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw+walk*.12);draw('cube',x+.16,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw-walk*.12);
         draw('sphere',x+.02,y-.12,.50,.12,.045,.025,[.24,.07,.035],heroYaw);
-        draw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],walk);
-        draw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],-walk);
-        draw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],-walk*.7);
-        draw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],walk*.7);
+        draw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],heroYaw+walk);
+        draw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],heroYaw-walk);
+        draw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],heroYaw-walk*.7);
+        draw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],heroYaw+walk*.7);
         // Boots, articulated joints and gloves add readable silhouette at phone scale.
-        draw('sphere',x-.30,y-.66+walk,0,.19,.105,.23,[.20,.13,.09],walk*.35);draw('sphere',x+.30,y-.66-walk,0,.19,.105,.23,[.20,.13,.09],-walk*.35);
-        draw('sphere',x-.57,y-.20+walk,0,.15,.13,.15,[.91,.86,.72],0);draw('sphere',x+.57,y-.20-walk,0,.15,.13,.15,[.91,.86,.72],0);
-        draw('sphere',x-.29,y-.39+walk,0,.105,.10,.11,[.70,.31,.10],0);draw('sphere',x+.29,y-.39-walk,0,.105,.10,.11,[.70,.31,.10],0);
+        draw('sphere',x-.30,y-.66+walk,0,.19,.105,.23,[.20,.13,.09],heroYaw+walk*.35);draw('sphere',x+.30,y-.66-walk,0,.19,.105,.23,[.20,.13,.09],heroYaw-walk*.35);
+        draw('sphere',x-.57,y-.20+walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);draw('sphere',x+.57,y-.20-walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);
+        draw('sphere',x-.29,y-.39+walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);draw('sphere',x+.29,y-.39-walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);
         // Metal weapon with a warm specular sight and dark grip.
-        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.24,.27,.31],0);
-        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.10,.11,.13],0);
-        draw('cube',x+.68,y+.095,.12,.27,.018,.035,[.66,.72,.76],0);
+        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.24,.27,.31],heroYaw);
+        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.10,.11,.13],heroYaw);
+        draw('cube',x+.68,y+.095,.12,.27,.018,.035,[.66,.72,.76],heroYaw);
         // Ground contact shadow.
         draw('sphere',x,.015,.05,.70,.025,.42,[.07,.08,.07],0);draw('sphere',x-.03,.025,.02,.49,.018,.30,[.16,.14,.10],0);
       }
