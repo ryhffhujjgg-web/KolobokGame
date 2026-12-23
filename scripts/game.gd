@@ -81,43 +81,86 @@ func _sphere(parent: Node3D, radius: float, pos: Vector3, material: Material) ->
     parent.add_child(node)
     return node
 
+func _terrain_height(x: float, z: float) -> float:
+    # Мягкие холмы по краям тропы; центральный коридор остаётся проходимым.
+    var waves := sin(x * 0.12 + z * 0.035) * 0.45
+    waves += cos(z * 0.09 - x * 0.04) * 0.32
+    waves += sin((x + z) * 0.055) * 0.25
+    return waves * smoothstep(3.0, 18.0, abs(x))
+
 func _build_world() -> void:
     var grass := _mat(Color(0.16, 0.29, 0.15))
     var path_mat := _mat(Color(0.42, 0.32, 0.20))
     var trunk_mat := _mat(Color(0.22, 0.13, 0.075))
     var leaf_a := _mat(Color(0.10, 0.28, 0.14))
     var leaf_b := _mat(Color(0.17, 0.37, 0.18))
-    var floor_body := StaticBody3D.new()
-    floor_body.position = Vector3(0, -0.65, -WORLD_LENGTH * 0.5)
-    add_child(floor_body)
-    var floor_shape := CollisionShape3D.new()
-    var floor_box := BoxShape3D.new()
-    floor_box.size = Vector3(90, 1, WORLD_LENGTH)
-    floor_shape.shape = floor_box
-    floor_body.add_child(floor_shape)
-    var ground := _box(self, Vector3(90, 1, WORLD_LENGTH), Vector3(0, -0.65, -WORLD_LENGTH * 0.5), grass)
-    ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-    _box(self, Vector3(7, 0.06, WORLD_LENGTH), Vector3(0, -0.10, -WORLD_LENGTH * 0.5), path_mat)
+
+    # Сетка рельефа создаётся один раз и используется также для физической коллизии.
+    var terrain_tool := SurfaceTool.new()
+    terrain_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+    var collision_faces := PackedVector3Array()
+    var x_steps := 72
+    var z_steps := 144
+    var x_size := 90.0
+    var x_step := x_size / float(x_steps)
+    var z_step := WORLD_LENGTH / float(z_steps)
+    for zi in range(z_steps):
+        var z0 := -float(zi) * z_step
+        var z1 := -float(zi + 1) * z_step
+        for xi in range(x_steps):
+            var x0 := -x_size * 0.5 + float(xi) * x_step
+            var x1 := x0 + x_step
+            var p00 := Vector3(x0, _terrain_height(x0, z0), z0)
+            var p10 := Vector3(x1, _terrain_height(x1, z0), z0)
+            var p01 := Vector3(x0, _terrain_height(x0, z1), z1)
+            var p11 := Vector3(x1, _terrain_height(x1, z1), z1)
+            for point in [p00, p10, p01, p10, p11, p01]:
+                terrain_tool.add_vertex(point)
+                collision_faces.append(point)
+    terrain_tool.generate_normals()
+    var terrain_mesh := terrain_tool.commit()
+    var terrain := MeshInstance3D.new()
+    terrain.name = "RollingHillsTerrain"
+    terrain.mesh = terrain_mesh
+    terrain.material_override = grass
+    terrain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    add_child(terrain)
+
+    var terrain_body := StaticBody3D.new()
+    terrain_body.name = "TerrainCollision"
+    var terrain_collision := CollisionShape3D.new()
+    var terrain_shape := ConcavePolygonShape3D.new()
+    terrain_shape.set_faces(collision_faces)
+    terrain_collision.shape = terrain_shape
+    terrain_body.add_child(terrain_collision)
+    add_child(terrain_body)
+
+    # Старая центральная тропа сохранена; рельеф плавно сходит к её уровню.
+    _box(self, Vector3(7, 0.06, WORLD_LENGTH), Vector3(0, -0.08, -WORLD_LENGTH * 0.5), path_mat)
+
     var rng := RandomNumberGenerator.new()
     rng.seed = 42017
     for i in range(90):
         var z := -rng.randf_range(3.0, WORLD_LENGTH - 2.0)
         for side in [-1.0, 1.0]:
             var x := side * rng.randf_range(5.5, 23.0)
+            var ground_y := _terrain_height(x, z)
             var tree := Node3D.new()
-            tree.position = Vector3(x, 0, z)
+            tree.position = Vector3(x, ground_y, z)
             add_child(tree)
             var h := rng.randf_range(3.0, 6.0)
             var trunk := _box(tree, Vector3(0.55, h, 0.55), Vector3(0, h * 0.5, 0), trunk_mat)
             trunk.rotation.z = rng.randf_range(-0.06, 0.06)
             var crown := _sphere(tree, rng.randf_range(1.7, 2.5), Vector3(0, h + 0.8, 0), leaf_a if i % 2 == 0 else leaf_b)
             crown.scale = Vector3(1.0, 1.2, 1.0)
+
     for i in range(110):
         var z := -rng.randf_range(2.0, WORLD_LENGTH)
         var x := rng.randf_range(-4.3, 4.3)
         if abs(x) > 3.5:
             continue
-        var stone := _sphere(self, rng.randf_range(0.12, 0.28), Vector3(x, -0.04, z), _mat(Color(0.34, 0.36, 0.30)))
+        var stone_y := _terrain_height(x, z)
+        var stone := _sphere(self, rng.randf_range(0.12, 0.28), Vector3(x, stone_y + 0.08, z), _mat(Color(0.34, 0.36, 0.30)))
         stone.scale = Vector3(1.4, 0.45, 0.9)
 
 func _build_player() -> void:
