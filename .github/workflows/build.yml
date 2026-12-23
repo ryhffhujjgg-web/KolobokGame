@@ -21,6 +21,9 @@ jobs:
           exit 1
         fi
 
+    - name: Check JavaScript syntax
+      run: node --check game3d.js
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
