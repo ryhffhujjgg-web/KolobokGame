@@ -390,7 +390,7 @@ button.ctrl:active {
 
 
 /* Kolobok 3D world renderer */
-#game { display:none; }
+#game { display:none; position:absolute; inset:0; z-index:2; pointer-events:none; }
 #game3d { position:absolute; inset:0; z-index:1; width:100%; height:100%; display:block; touch-action:none; }
 #game-wrap { isolation:isolate; }
 </style>
@@ -3620,6 +3620,8 @@ window.Kolobok3D=Kolobok3D;
 function draw() {
   if (window.Kolobok3D && window.Kolobok3D.ready) {
     window.Kolobok3D.render();
+    if (gamePhase==='cutscene') { canvas.style.display='block'; ctx.clearRect(0,0,W,H); drawCutscene(ctx); }
+    else canvas.style.display='none';
     if (gameOver || victory) { message.style.display='block'; message.textContent=victory?'ПОБЕДА! Колобок спас мир. Нажмите ↻ ЗАНОВО.':'ИГРА ОКОНЧЕНА. Нажмите ↻ ЗАНОВО.'; }
     else if (!isPaused && gamePhase==='playing') message.style.display=messageTimer>0?'block':'none';
     return;
