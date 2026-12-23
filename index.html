@@ -400,7 +400,7 @@ button.ctrl.depth-ctrl { width:52px; min-width:52px; height:52px; font-size:19px
 <body>
 <div id="menu-screen">
   <h1>КОЛОБОК</h1>
-  <p>COMIX ZONE · ULTIMATE EDITION · 20 МИРОВ</p>
+  <p>ТРЕТЬЕ ЛИЦО · WEBGL 3D · 20 МИРОВ</p>
   <div class="weapon-select">
     <button class="weapon-btn active" id="wpn-shotgun" data-weapon="shotgun">
       <span class="weapon-icon">🔫</span>
@@ -4921,7 +4921,7 @@ document.getElementById('btn-continue').addEventListener('click', () => {
 });
 
 document.getElementById('btn-new').addEventListener('click', () => {
-  if (!confirm('Начать новую игру? Старое сохранение будет удалено.')) return;
+  if (!confirm('Начать новую 3D-игру? Текущий прогресс 3D будет сброшен; резерв старой версии сохранится.')) return;
   deleteSave();
   isPaused = false;
   document.getElementById('pause-overlay').classList.remove('show');
@@ -4939,7 +4939,7 @@ document.getElementById('btn-new').addEventListener('click', () => {
 });
 
 document.getElementById('restart').addEventListener('click', () => {
-  if (!confirm('Начать игру заново? Старое сохранение будет удалено.')) return;
+  if (!confirm('Начать 3D-игру заново? Текущий прогресс 3D будет сброшен; резерв старой версии сохранится.')) return;
   deleteSave();
   isPaused = false;
   document.getElementById('pause-overlay').classList.remove('show');
