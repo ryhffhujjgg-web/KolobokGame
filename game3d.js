@@ -49,6 +49,8 @@ makeLevel=function(){if(oldMake)oldMake();reset();};
 saveProgress=save;loadProgress=function(){if(load())return true;if(oldLoad)oldLoad();reset();return true;};deleteSave=clear;updateInfo=hud;
 jump=function(){jumpQueued=true;};dash=function(){dashQueued=true;};startShoot=function(){shootHeld=true;};stopShoot=function(){shootHeld=false;};
 draw=render;update=update3DFrame;window.KolobokTrue3D={ready:true,render,getState:()=>state};
+const bind3DPress=(id,down,up)=>{const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation();if(b.setPointerCapture)try{b.setPointerCapture(e.pointerId);}catch(_){}down();},true);const release=e=>{e.preventDefault();e.stopImmediatePropagation();if(up)up();};b.addEventListener('pointerup',release,true);b.addEventListener('pointercancel',release,true);b.addEventListener('lostpointercapture',release,true);};
+bind3DPress('jump',()=>{jumpQueued=true;},null);bind3DPress('dash',()=>{dashQueued=true;},null);bind3DPress('shoot',()=>{shootHeld=true;},()=>{shootHeld=false;});
 if(legacy)legacy.style.display='none';canvas.style.display='block';
 document.getElementById('depth-far').title='Движение вперёд';document.getElementById('depth-near').title='Движение назад';
 const hint=document.querySelector('.menu-hint');if(hint)hint.innerHTML='◀ ▶ — влево и вправо · ▲ ▼ — вперёд и назад · ПРЫЖОК<br>J / 🔫 — стрелять · SHIFT / ⚡ — рывок · P — пауза<br>Камера от третьего лица · свободное перемещение по трёхмерному миру';
