@@ -3,6 +3,8 @@ name: Build Kolobok APK
 on:
   push:
     branches: [ "main", "openmw-visual-overhaul" ]
+  pull_request:
+    branches: [ "main" ]
   workflow_dispatch:
 
 jobs:
