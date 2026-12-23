@@ -388,6 +388,11 @@ button.ctrl:active {
   #achievement-list { gap: 6px; }
 }
 
+
+/* Kolobok 3D world renderer */
+#game { display:none !important; }
+#game3d { position:absolute; inset:0; z-index:1; width:100%; height:100%; display:block; touch-action:none; }
+#game-wrap { isolation:isolate; }
 </style>
 </head>
 <body>
@@ -423,6 +428,7 @@ button.ctrl:active {
 </div>
 <div id="game-wrap">
   <canvas id="game" width="1200" height="540"></canvas>
+  <canvas id="game3d" width="1200" height="540" aria-label="Трёхмерный мир Колобка"></canvas>
   <div id="topbar">
     <div id="info">Мир 1/20 | ⭐ 0 | ❤️ 3</div>
     <div class="topbtns">
@@ -3480,7 +3486,135 @@ const ENEMY_DRAW = {
   fire: drawFire
 };
 
+
+/* Kolobok 3D renderer — procedural low-poly world, WebGL 1 compatible. */
+const Kolobok3D = (() => {
+  const canvas = document.getElementById('game3d');
+  if (!canvas) return {ready:false, render:function(){}};
+  const gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:true, stencil:false, powerPreference:'high-performance'});
+  if (!gl) {
+    canvas.style.display='none';
+    const old=document.getElementById('game'); if(old) old.style.display='block';
+    return {ready:false, render:function(){}};
+  }
+  const vs = [
+    'attribute vec3 aPosition;',
+    'attribute vec3 aNormal;',
+    'uniform mat4 uMVP;',
+    'uniform mat4 uModel;',
+    'uniform mat4 uView;',
+    'varying float vFog;',
+    'varying float vLight;',
+    'void main(){',
+    ' vec4 world=uModel*vec4(aPosition,1.0);',
+    ' vec4 viewPos=uView*world;',
+    ' gl_Position=uMVP*vec4(aPosition,1.0);',
+    ' vec3 n=normalize(mat3(uModel)*aNormal);',
+    ' vLight=0.38+0.62*max(dot(n,normalize(vec3(-0.45,0.82,0.35))),0.0);',
+    ' vFog=clamp((-viewPos.z-11.0)/48.0,0.0,1.0);',
+    '}'
+  ].join('\n');
+  const fs = [
+    'precision mediump float;',
+    'uniform vec3 uColor;',
+    'uniform vec3 uFogColor;',
+    'varying float vFog;',
+    'varying float vLight;',
+    'void main(){',
+    ' vec3 c=uColor*(0.48+0.52*vLight);',
+    ' gl_FragColor=vec4(mix(c,uFogColor,vFog),1.0);',
+    '}'
+  ].join('\n');
+  function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){throw new Error(gl.getShaderInfoLog(s)||'shader compile error');}return s;}
+  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)||'shader link error');
+  gl.useProgram(program);
+  const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),mvp:gl.getUniformLocation(program,'uMVP'),model:gl.getUniformLocation(program,'uModel'),view:gl.getUniformLocation(program,'uView'),color:gl.getUniformLocation(program,'uColor'),fog:gl.getUniformLocation(program,'uFogColor')};
+  function mesh(data,indices){const p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);return {p,ib,count:indices.length};}
+  function sphere(lat,lon){const d=[],ix=[];for(let y=0;y<=lat;y++){const v=y/lat,phi=v*Math.PI;for(let x=0;x<=lon;x++){const u=x/lon,theta=u*Math.PI*2,nx=-Math.cos(theta)*Math.sin(phi),ny=Math.cos(phi),nz=Math.sin(theta)*Math.sin(phi);d.push(nx,ny,nz,nx,ny,nz);}}for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=y*(lon+1)+x,b=a+lon+1;ix.push(a,b,a+1,b,b+1,a+1);}return mesh(d,ix);}
+  function cube(){const d=[],ix=[];const faces=[[[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],[[0,0,-1],[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]]],[[1,0,0],[[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]]],[[-1,0,0],[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]]],[[0,1,0],[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]]],[[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]]];for(let f=0;f<faces.length;f++){const base=d.length/6,n=faces[f][0],v=faces[f][1];for(let j=0;j<4;j++)d.push(v[j][0],v[j][1],v[j][2],n[0],n[1],n[2]);ix.push(base,base+1,base+2,base,base+2,base+3);}return mesh(d,ix);}
+  function cone(segments){const d=[],ix=[];for(let i=0;i<segments;i++){const a=i/segments*Math.PI*2,b=(i+1)/segments*Math.PI*2;const p0=[Math.cos(a),-1,Math.sin(a)],p1=[Math.cos(b),-1,Math.sin(b)],tip=[0,1,0];const base=d.length/6;[p0,p1,tip].forEach(p=>{const nx=p[0],ny=.5,nz=p[2],l=Math.hypot(nx,ny,nz);d.push(p[0],p[1],p[2],nx/l,ny/l,nz/l);});ix.push(base,base+1,base+2);}return mesh(d,ix);}
+  const meshes={sphere:sphere(12,16),cube:cube(),cone:cone(12)};
+  function I(){return [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1];}
+  function mul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
+  function model(x,y,z,sx,sy,sz,ry){const c=Math.cos(ry||0),s=Math.sin(ry||0);return [c*sx,0,-s*sx,0,0,sy,0,0,s*sz,0,c*sz,0,x,y,z,1];}
+  function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),nf=1/(near-far);return [f/aspect,0,0,0,0,f,0,0,0,0,(far+near)*nf,-1,0,0,2*far*near*nf,0];}
+  function lookAt(eye,center,up){let zx=eye[0]-center[0],zy=eye[1]-center[1],zz=eye[2]-center[2],l=Math.hypot(zx,zy,zz)||1;zx/=l;zy/=l;zz/=l;let xx=up[1]*zz-up[2]*zy,xy=up[2]*zx-up[0]*zz,xz=up[0]*zy-up[1]*zx;l=Math.hypot(xx,xy,xz)||1;xx/=l;xy/=l;xz/=l;const yx=zy*xz-zz*xy,yy=zz*xx-zx*xz,yz=zx*xy-zy*xx;return [xx,yx,zx,0,xy,yy,zy,0,xz,yz,zz,0,-(xx*eye[0]+xy*eye[1]+xz*eye[2]),-(yx*eye[0]+yy*eye[1]+yz*eye[2]),-(zx*eye[0]+zy*eye[1]+zz*eye[2]),1];}
+  function hex(h){const n=parseInt(String(h||'#72a9ce').replace('#',''),16);return [((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255];}
+  function draw(name,x,y,z,sx,sy,sz,color,rot){const m=model(x,y,z,sx,sy,sz,rot||0);gl.uniformMatrix4fv(loc.model,false,new Float32Array(m));gl.uniformMatrix4fv(loc.mvp,false,new Float32Array(mul(vp,m)));gl.uniform3fv(loc.color,new Float32Array(color));const g=meshes[name];gl.bindBuffer(gl.ARRAY_BUFFER,g.p);gl.vertexAttribPointer(loc.pos,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(loc.normal,3,gl.FLOAT,false,24,12);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.ib);gl.drawElements(gl.TRIANGLES,g.count,gl.UNSIGNED_SHORT,0);}
+  gl.enableVertexAttribArray(loc.pos);gl.enableVertexAttribArray(loc.normal);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);
+  let vp=I(),view=I(),proj=I(),lastW=0,lastH=0,frameNo=0;
+  function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.35),w=Math.max(1,Math.floor(canvas.clientWidth*dpr)),h=Math.max(1,Math.floor(canvas.clientHeight*dpr));if(w!==lastW||h!==lastH){lastW=w;lastH=h;canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);proj=perspective(0.88,w/h,0.1,100);}}
+  function tree(x,z,size,variation){const trunk=[0.28,0.16,0.08],leaf=variation||[0.12,0.34,0.16];draw('cube',x,.55*size,z,.12*size,.65*size,.12*size,trunk);draw('cone',x,1.45*size,z,.72*size,.95*size,.72*size,leaf);draw('cone',x,2.0*size,z,.5*size,.72*size,.5*size,[leaf[0]*.78,leaf[1]*1.15,leaf[2]*.8]);}
+  function render(){
+    try{
+      resize();frameNo++;
+      const sky=hex(worlds[world].sky),ground=hex(worlds[world].ground);
+      gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      const pX=player?(player.x-camera)/100:0;
+      const airborne=player?Math.max(0,(GROUND_Y-19-player.y)/100):0;
+      view=lookAt([pX+0.2,5.1,16.5],[pX,1.35,0],[0,1,0]);
+      gl.uniformMatrix4fv(loc.view,false,new Float32Array(view));vp=mul(proj,view);
+      gl.uniform3fv(loc.fog,new Float32Array([sky[0],sky[1],sky[2]]));
+      gl.disable(gl.CULL_FACE);
+      draw('cube',pX,-.42,0,23,.42,12,[ground[0]*.78,ground[1]*.82,ground[2]*.72],0);
+      gl.enable(gl.CULL_FACE);
+      // Layered distant hills create a broad world horizon.
+      const hillA=[ground[0]*.55,ground[1]*.62,ground[2]*.58],hillB=[ground[0]*.38,ground[1]*.45,ground[2]*.43];
+      for(let i=0;i<9;i++){const x=pX-20+i*5;draw('cone',x,1.0,-8,3.8,3.0,2.0,i%2?hillA:hillB,0.2);}
+      // Procedural forest, deterministic per world and camera sector.
+      const sector=Math.floor(camera/700);
+      for(let i=-5;i<7;i++){const seed=(i+sector+world*13+100)*17;const x=pX+i*3.4+Math.sin(seed)*.8,z=-4.8+Math.cos(seed*.7)*1.6;const size=.72+((seed%7)+7)%7*.055;tree(x,z,size,world===9||world===15?[.35,.16,.08]:[.12+sky[0]*.08,.29+ground[1]*.3,.12+ground[2]*.2]);}
+      // Sun and soft cloud clusters.
+      draw('sphere',pX+7,8,-9,1.0,1.0,1.0,[1.0,.86,.54],0);
+      for(let i=0;i<4;i++){const x=pX-10+i*7+Math.sin(frameNo*.002+i)*.3;draw('sphere',x,7.2+(i%2)*.7,-8,1.8,.34,.7,[.86,.9,.92],0);draw('sphere',x+.8,7.45+(i%2)*.7,-8,1.25,.42,.7,[.9,.93,.95],0);}
+      // Water is visible in the level's gaps and in swamp worlds.
+      if(world===4||world===10||world===14){draw('cube',pX,-.28,2.8,22,.035,3.0,[.10,.35,.42],0);for(let i=0;i<12;i++)draw('cube',pX-10+i*1.8,-.22+Math.sin(frameNo*.06+i)*.015,2.5,.55,.012,.035,[.45,.72,.72],0);}
+      // Platforms are real 3D blocks; original level coordinates remain authoritative.
+      if(Array.isArray(platforms))for(let i=0;i<platforms.length;i++){const q=platforms[i];if(q&&Number.isFinite(q.x))draw('cube',(q.x-camera)/100,Math.max(.15,(GROUND_Y-(q.y||GROUND_Y))/100),0,Math.max(.3,(q.w||80)/200),.18,1.2,[.38,.29,.19],0);}
+      // Collectibles.
+      if(Array.isArray(stars))for(let i=0;i<stars.length;i++){const q=stars[i];if(q&&!q.collected)draw('sphere',(q.x-camera)/100,Math.max(.4,(GROUND_Y-(q.y||GROUND_Y-45))/100)+Math.sin(frameNo*.08+i)*.08,-.2,.19,.19,.19,[1,.82,.16],0);}
+      // Enemies and secondary creatures.
+      const enemyColor=worlds[world].enemy==='wolf'?[.36,.38,.43]:worlds[world].enemy==='dragon'?[.65,.16,.10]:worlds[world].enemy==='skeleton'?[.72,.72,.64]:[.58,.30,.15];
+      if(Array.isArray(enemies))for(let i=0;i<enemies.length;i++){const e=enemies[i];if(e&&e.alive!==false){const x=(e.x-camera)/100,y=.62+Math.max(0,(GROUND_Y-19-(e.y||GROUND_Y-19))/100);draw('sphere',x,y,0,.42,.42,.42,enemyColor,0);draw('sphere',x+.13,y+.1,.34,.075,.075,.06,[.95,.9,.72],0);draw('sphere',x+.18,y+.1,.39,.032,.04,.025,[.08,.06,.04],0);}}
+      const extras=[witches,lizards,bears,gopniks,mermaids,sharks,trees];
+      for(let a=0;a<extras.length;a++){const arr=extras[a];if(!Array.isArray(arr))continue;for(let i=0;i<arr.length;i++){const e=arr[i];if(e&&e.alive!==false&&Number.isFinite(e.x)){const y=.7+Math.max(0,(GROUND_Y-30-(e.y||GROUND_Y-30))/100);draw(a===5?'cone':'sphere',(e.x-camera)/100,y,a===4?-1:0,.35,.4,.35,a===4?[.18,.45,.68]:[.44,.27,.18],a===5?1.2:0);}}}
+      // Boss silhouette.
+      if(boss&&boss.alive!==false&&Number.isFinite(boss.x)){const x=(boss.x-camera)/100,y=.9+Math.max(0,(GROUND_Y-40-(boss.y||GROUND_Y-40))/100);draw('sphere',x,y,0,.92,1.0,.75,[.38,.24,.22],0);draw('cone',x-.42,y+1.05,0,.24,.55,.24,[.23,.18,.15],-.3);draw('cone',x+.42,y+1.05,0,.24,.55,.24,[.23,.18,.15],.3);}
+      // Kolobok: articulated procedural body, limbs, expressive face and selected weapon.
+      if(player&&gamePhase!=='cutscene'){
+        const x=pX,y=.65+airborne,bob=Math.sin((player.t||frameNo)*.12)*.025,walk=(keys.left||keys.right)?Math.sin((player.walk||frameNo*.2))*.18:0;
+        draw('sphere',x,y+bob,0,.52,.52,.48,[.95,.53,.13],0);
+        draw('sphere',x+.18,y+.16,.39,.105,.13,.06,[1,.98,.86],0);
+        draw('sphere',x+.205,y+.16,.445,.048,.065,.025,[.08,.06,.04],0);
+        draw('sphere',x-.14,y+.16,.39,.105,.13,.06,[1,.98,.86],0);
+        draw('sphere',x-.115,y+.16,.445,.048,.065,.025,[.08,.06,.04],0);
+        draw('sphere',x+.02,y-.12,.455,.12,.045,.025,[.24,.07,.035],0);
+        draw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],walk);
+        draw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],-walk);
+        draw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],-walk*.7);
+        draw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],walk*.7);
+        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.20,.20,.22],0);
+        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.12,.12,.14],0);
+        // Ground contact shadow.
+        draw('sphere',x,.015,.05,.62,.025,.38,[.12,.14,.12],0);
+      }
+      // Projectiles.
+      if(Array.isArray(bullets))for(let i=0;i<bullets.length;i++){const b=bullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,0,.09,.09,.09,[1,.82,.22],0);}
+      if(Array.isArray(enemyBullets))for(let i=0;i<enemyBullets.length;i++){const b=enemyBullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,0,.11,.11,.11,[.9,.22,.12],0);}
+      // Atmospheric particles are capped by the original simulation.
+      if(Array.isArray(particles))for(let i=0;i<Math.min(particles.length,45);i++){const p=particles[i];if(p)draw('sphere',(p.x-camera)/100,(GROUND_Y-p.y)/100,-.3,.035,.035,.035,[.82,.78,.62],0);}
+      // Weather layer: falling snow/rain is represented by fine 3D streaks.
+      if(Array.isArray(weather))for(let i=0;i<Math.min(weather.length,55);i++){const w=weather[i];if(w&&Number.isFinite(w.x))draw('cube',pX+((w.x-camera)%16)/100,5-(i%9)*.55,-.7,.012,.16,.012,worlds[world].weather==='snow'?[.9,.96,1]:[.45,.62,.78],0);}
+    }catch(err){console.error('Kolobok 3D renderer:',err);canvas.style.display='none';const old=document.getElementById('game');if(old)old.style.display='block';}
+  }
+  window.addEventListener('resize',resize,{passive:true});
+  return {ready:true,render:render,gl:gl};
+})();
+window.Kolobok3D=Kolobok3D;
+
 function draw() {
+  if (window.Kolobok3D && window.Kolobok3D.ready) { window.Kolobok3D.render(); return; }
   ctx.clearRect(0, 0, W, H);
   ctx.save();
   if (shakeTime > 0) {
