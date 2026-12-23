@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Kolobok 3D</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { overflow:hidden; background:#87CEEB; touch-action:none; }
+#info { position:fixed; top:10px; left:10px; color:#fff; font-family:sans-serif; font-size:14px; text-shadow:1px 1px 2px #000; z-index:10; }
+</style>
+</head>
+<body>
+<div id="info">Kolobok 3D</div>
+<script src="three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87CEEB);
+scene.fog = new THREE.Fog(0x87CEEB, 30, 120);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
+camera.position.set(0, 8, 12);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+// Lighting
+const sun = new THREE.DirectionalLight(0xFFF4E0, 1.5);
+sun.position.set(30, 50, 20);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 2048;
+sun.shadow.mapSize.height = 2048;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 200;
+sun.shadow.camera.left = -60;
+sun.shadow.camera.right = 60;
+sun.shadow.camera.top = 60;
+sun.shadow.camera.bottom = -60;
+scene.add(sun);
+
+const ambient = new THREE.AmbientLight(0x404060, 0.6);
+scene.add(ambient);
+
+const hemi = new THREE.HemisphereLight(0x87CEEB, 0x3a5f0b, 0.4);
+scene.add(hemi);
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(200, 200, 50, 50);
+const groundMat = new THREE.MeshStandardMaterial({ color:0x3a7d32, roughness:0.9 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Terrain bumps
+const pos = groundGeo.attributes.position;
+for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i), y=pos.getY(i);
+  const h = Math.sin(x*0.1)*2 + Math.cos(y*0.1)*2 + Math.sin(x*0.05+y*0.05)*3;
+  pos.setZ(i, h);
+}
+groundGeo.computeVertexNormals();
+
+// Kolobok (golden sphere)
+const kolobokGeo = new THREE.SphereGeometry(1.2, 32, 32);
+const kolobokMat = new THREE.MeshStandardMaterial({ color:0xFFD700, metalness:0.3, roughness:0.4, emissive:0x332200, emissiveIntensity:0.2 });
+const kolobok = new THREE.Mesh(kolobokGeo, kolobokMat);
+kolobok.position.set(0, 2, 0);
+kolobok.castShadow = true;
+scene.add(kolobok);
+
+// Face
+const eyeGeo = new THREE.SphereGeometry(0.15, 16, 16);
+const eyeMat = new THREE.MeshStandardMaterial({ color:0x111111 });
+const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+leftEye.position.set(-0.35, 0.3, 1.0);
+kolobok.add(leftEye);
+const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+rightEye.position.set(0.35, 0.3, 1.0);
+kolobok.add(rightEye);
+
+const mouthGeo = new THREE.TorusGeometry(0.25, 0.06, 8, 16, Math.PI);
+const mouthMat = new THREE.MeshStandardMaterial({ color:0x8B0000 });
+const mouth = new THREE.Mesh(mouthGeo, mouthMat);
+mouth.position.set(0, -0.2, 1.0);
+mouth.rotation.x = Math.PI;
+kolobok.add(mouth);
+
+// Trees
+function createTree(x, z, scale) {
+  const group = new THREE.Group();
+  // Trunk
+  const trunkGeo = new THREE.CylinderGeometry(0.15*scale, 0.25*scale, 3*scale, 8);
+  const trunkMat = new THREE.MeshStandardMaterial({ color:0x5C3317, roughness:0.9 });
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 1.5*scale;
+  trunk.castShadow = true;
+  group.add(trunk);
+  // Crown
+  const crownGeo = new THREE.SphereGeometry(1.5*scale, 12, 12);
+  const crownMat = new THREE.MeshStandardMaterial({ color:0x228B22, roughness:0.8 });
+  const crown = new THREE.Mesh(crownGeo, crownMat);
+  crown.position.y = 4*scale;
+  crown.castShadow = true;
+  group.add(crown);
+  group.position.set(x, 0, z);
+  // Height from terrain
+  const h = Math.sin(x*0.1)*2 + Math.cos(z*0.1)*2 + Math.sin(x*0.05+z*0.05)*3;
+  group.position.y = h;
+  scene.add(group);
+}
+
+for(let i=0;i<80;i++){
+  const x = (Math.random()-0.5)*160;
+  const z = (Math.random()-0.5)*160;
+  if(Math.abs(x)<5 && Math.abs(z)<5) continue;
+  createTree(x, z, 0.7+Math.random()*0.6);
+}
+
+// Rocks
+for(let i=0;i<40;i++){
+  const x = (Math.random()-0.5)*180;
+  const z = (Math.random()-0.5)*180;
+  const r = 0.3+Math.random()*1.2;
+  const rockGeo = new THREE.DodecahedronGeometry(r, 0);
+  const rockMat = new THREE.MeshStandardMaterial({ color:0x808080, roughness:0.95 });
+  const rock = new THREE.Mesh(rockGeo, rockMat);
+  const h = Math.sin(x*0.1)*2 + Math.cos(z*0.1)*2 + Math.sin(x*0.05+z*0.05)*3;
+  rock.position.set(x, h+r*0.3, z);
+  rock.castShadow = true;
+  scene.add(rock);
+}
+
+// Water
+const waterGeo = new THREE.PlaneGeometry(60, 60);
+const waterMat = new THREE.MeshStandardMaterial({ color:0x1E90FF, transparent:true, opacity:0.6, roughness:0.1, metalness:0.3 });
+const water = new THREE.Mesh(waterGeo, waterMat);
+water.rotation.x = -Math.PI/2;
+water.position.set(40, 0.5, -30);
+scene.add(water);
+
+// Controls
+let yaw = 0, pitch = 0.3;
+let moveX = 0, moveZ = 0;
+const keys = {};
+let touchStartX = 0, touchStartY = 0;
+let isDragging = false;
+
+window.addEventListener('touchstart', e => {
+  if(e.touches.length === 1){
+    const t = e.touches[0];
+    if(t.clientX < window.innerWidth/2){
+      isDragging = true;
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+    }
+  }
+});
+window.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if(e.touches.length === 1 && isDragging){
+    const t = e.touches[0];
+    const dx = t.clientX - touchStartX;
+    const dy = t.clientY - touchStartY;
+    moveX = Math.max(-1, Math.min(1, dx/60));
+    moveZ = Math.max(-1, Math.min(1, dy/60));
+  } else if(e.touches.length === 1){
+    const t = e.touches[0];
+    yaw -= t.movementX * 0.005;
+    pitch = Math.max(-0.5, Math.min(1.2, pitch + t.movementY * 0.005));
+  }
+}, {passive:false});
+window.addEventListener('touchend', () => { isDragging=false; moveX=0; moveZ=0; });
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt = clock.getDelta();
+
+  // Camera follow
+  const camDist = 12;
+  const camHeight = 6;
+  const behindX = kolobok.position.x - Math.sin(yaw)*camDist;
+  const behindZ = kolobok.position.z - Math.cos(yaw)*camDist;
+  camera.position.x += (behindX - camera.position.x)*0.08;
+  camera.position.y += (kolobok.position.y + camHeight - camera.position.y)*0.08;
+  camera.position.z += (behindZ - camera.position.z)*0.08;
+  camera.lookAt(kolobok.position.x, kolobok.position.y+1, kolobok.position.z);
+
+  // Movement
+  const speed = 5;
+  const fwdX = Math.sin(yaw);
+  const fwdZ = Math.cos(yaw);
+  const rightX = Math.cos(yaw);
+  const rightZ = -Math.sin(yaw);
+  const mx = moveX*rightX + moveZ*fwdX;
+  const mz = moveX*rightZ + moveZ*fwdZ;
+  kolobok.position.x += mx*speed*dt;
+  kolobok.position.z += mz*speed*dt;
+
+  // Terrain height
+  const h = Math.sin(kolobok.position.x*0.1)*2 + Math.cos(kolobok.position.z*0.1)*2 + Math.sin(kolobok.position.x*0.05+kolobok.position.z*0.05)*3;
+  kolobok.position.y += (h+1.2 - kolobok.position.y)*0.1;
+
+  // Rotate Kolobok to face movement direction
+  if(Math.abs(mx)+Math.abs(mz) > 0.1){
+    const targetYaw = Math.atan2(mx, mz);
+    kolobok.rotation.y += (targetYaw - kolobok.rotation.y)*0.15;
+  }
+
+  // Animate Kolobok (bobbing)
+  kolobok.position.y += Math.sin(clock.elapsedTime*4)*0.02;
+
+  // Water animation
+  water.position.y = 0.5 + Math.sin(clock.elapsedTime*0.5)*0.15;
+
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
