@@ -154,7 +154,7 @@ func _build_hud() -> void:
     top.add_child(message_label)
     joy_base = ColorRect.new()
     joy_base.size = Vector2(132, 132)
-    joy_base.position = Vector2(28, -160)
+    joy_base.position = Vector2(28, get_viewport().get_visible_rect().size.y - 160)
     joy_base.color = Color(0.75, 0.84, 0.73, 0.22)
     joy_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
     ui_layer.add_child(joy_base)
@@ -237,8 +237,8 @@ func _physics_process(delta: float) -> void:
     if not is_instance_valid(player):
         return
     var keyboard := Vector2(
-        Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
-        Input.get_action_strength("move_back") - Input.get_action_strength("move_forward")
+        float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
+        float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
     )
     var axis := (keyboard + move_axis).limit_length(1.0)
     var direction := Vector3(axis.x, 0, axis.y)
