@@ -4,6 +4,17 @@
 const canvas=document.getElementById('game3d'),legacy=document.getElementById('game'),info=document.getElementById('info'),message=document.getElementById('message'),SAVE='kolobok_true3d_v1',SEG=76;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),hex=h=>{const n=parseInt(String(h||'#789').replace('#',''),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];};
 if(!canvas)return;
+// Hide the legacy side-view canvas before any WebGL/shader initialization can fail.
+if(legacy)legacy.style.display='none';
+canvas.style.display='block';
+window.addEventListener('error',function(e){
+  if(legacy)legacy.style.display='none';
+  canvas.style.display='block';
+  if(message){
+    message.style.display='block';
+    message.textContent='Ошибка запуска 3D: '+(e.message||'неизвестная ошибка')+'. Сообщите этот текст разработчику.';
+  }
+});
 const gl=canvas.getContext('webgl',{alpha:false,antialias:true,depth:true,powerPreference:'high-performance'});
 if(!gl){canvas.style.display='none';if(legacy)legacy.style.display='none';message.style.display='block';message.textContent='Для настоящего 3D требуется поддержка WebGL. Боковой режим отключён.';draw=function(){message.style.display='block';};update=function(){gameLoopRunning=false;};window.KolobokTrue3D={ready:false};return;}
 const vs="attribute vec3 aPos;\nattribute vec3 aNorm;\nuniform mat4 uMvp;\nuniform mat4 uModel;\nuniform mat4 uView;\nuniform float uTime;\nuniform float uMaterial;\nvarying vec3 vN;\nvarying vec3 vW;\nvarying float vFog;\nvoid main(){\n  vec4 w=uModel*vec4(aPos,1.0);\n  if(uMaterial>1.5&&uMaterial<2.5){\n    w.x+=sin(uTime*0.85+w.z*0.58)*max(w.y,0.0)*0.018;\n  }\n  vec4 q=uView*w;\n  vW=w.xyz;\n  vec3 modelScale=vec3(length(uModel[0].xyz),length(uModel[1].xyz),length(uModel[2].xyz));\n  vN=normalize(mat3(uModel)*(aNorm/(modelScale*modelScale)));\n  vFog=clamp((-q.z-24.0)/92.0,0.0,1.0);\n  gl_Position=uMvp*w;\n}";
