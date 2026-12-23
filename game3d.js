@@ -235,6 +235,58 @@ const bind3DPress=(id,down,up)=>{const b=document.getElementById(id);b.addEventL
 bind3DPress('jump',()=>{jumpQueued=true;},null);bind3DPress('dash',()=>{dashQueued=true;},null);bind3DPress('shoot',()=>{shootHeld=true;},()=>{shootHeld=false;});
 if(legacy)legacy.style.display='none';canvas.style.display='block';
 document.getElementById('depth-far').title='Движение вперёд';document.getElementById('depth-near').title='Движение назад';
+
+ // Twin-stick style mobile movement: a single analog pad controls X and depth.
+ const stick=document.getElementById('move-stick'),stickKnob=document.getElementById('move-stick-knob');
+ let stickPointer=null;
+ function releaseStick(){
+   stickPointer=null;keys.left=keys.right=keys.depthFar=keys.depthNear=false;
+   if(stickKnob)stickKnob.style.transform='translate(0px,0px)';
+ }
+ function moveStick(e){
+   if(!stick||!stickKnob)return;
+   const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+   let dx=e.clientX-cx,dy=e.clientY-cy;const max=r.width*.31,len=Math.hypot(dx,dy);
+   if(len>max){dx=dx/len*max;dy=dy/len*max;}
+   stickKnob.style.transform='translate('+dx+'px,'+dy+'px)';
+   const nx=dx/max,ny=dy/max,dead=.20;
+   keys.left=nx< -dead;keys.right=nx>dead;keys.depthFar=ny< -dead;keys.depthNear=ny>dead;
+ }
+ if(stick){
+   stick.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();stickPointer=e.pointerId;try{stick.setPointerCapture(e.pointerId);}catch(_){}moveStick(e);});
+   stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer){e.preventDefault();moveStick(e);}});
+   const endStick=e=>{if(e.pointerId===stickPointer){e.preventDefault();releaseStick();}};
+   stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);stick.addEventListener('lostpointercapture',releaseStick);
+ }
+ // Familiar third-person keyboard layout: WASD/arrows move, Space jumps.
+ document.addEventListener('keydown',e=>{
+   let handled=true;
+   switch(e.code){
+     case 'ArrowLeft':case 'KeyA':keys.left=true;break;
+     case 'ArrowRight':case 'KeyD':keys.right=true;break;
+     case 'ArrowUp':case 'KeyW':keys.depthFar=true;break;
+     case 'ArrowDown':case 'KeyS':keys.depthNear=true;break;
+     case 'KeyQ':keys.depthFar=true;break;case 'KeyE':keys.depthNear=true;break;
+     case 'Space':if(!e.repeat)jumpQueued=true;break;
+     case 'KeyJ':case 'KeyF':shootHeld=true;break;
+     case 'ShiftLeft':case 'ShiftRight':case 'KeyK':if(!e.repeat)dashQueued=true;break;
+     default:handled=false;
+   }
+   if(handled){e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ document.addEventListener('keyup',e=>{
+   let handled=true;
+   switch(e.code){
+     case 'ArrowLeft':case 'KeyA':keys.left=false;break;
+     case 'ArrowRight':case 'KeyD':keys.right=false;break;
+     case 'ArrowUp':case 'KeyW':case 'KeyQ':keys.depthFar=false;break;
+     case 'ArrowDown':case 'KeyS':case 'KeyE':keys.depthNear=false;break;
+     case 'KeyJ':case 'KeyF':shootHeld=false;break;
+     default:handled=false;
+   }
+   if(handled){e.preventDefault();e.stopImmediatePropagation();}
+ },true);
+ window.addEventListener('blur',releaseStick);
 const hint=document.querySelector('.menu-hint');if(hint)hint.innerHTML='◀ ▶ — влево и вправо · ▲ ▼ — вперёд и назад · ПРЫЖОК<br>J / 🔫 — стрелять · SHIFT / ⚡ — рывок · P — пауза<br>Камера от третьего лица · свободное перемещение по трёхмерному миру';
 reset();render();window.addEventListener('resize',render,{passive:true});
 })();
