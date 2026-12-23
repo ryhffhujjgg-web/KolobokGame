@@ -39,9 +39,14 @@ jobs:
     - name: Verify game inside APK
       run: |
         if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q "assets/index.html"; then
-          echo "✅ игра внутри APK"
+          echo "✅ index.html внутри APK"
         else
           echo "::error::assets/index.html не попал в APK"; exit 1
+        fi
+        if unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q "assets/game3d.js"; then
+          echo "✅ game3d.js внутри APK"
+        else
+          echo "::error::assets/game3d.js не попал в APK"; exit 1
         fi
 
     - name: Upload APK
