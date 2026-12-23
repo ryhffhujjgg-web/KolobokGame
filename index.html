@@ -3503,33 +3503,57 @@ const Kolobok3D = (() => {
     'uniform mat4 uMVP;',
     'uniform mat4 uModel;',
     'uniform mat4 uView;',
+    'uniform float uTime;',
     'varying float vFog;',
     'varying float vLight;',
+    'varying vec3 vWorld;',
+    'varying vec3 vNormal;',
+    'varying float vDepth;',
     'void main(){',
     ' vec4 world=uModel*vec4(aPosition,1.0);',
     ' vec4 viewPos=uView*world;',
     ' gl_Position=uMVP*vec4(aPosition,1.0);',
     ' vec3 n=normalize(mat3(uModel)*aNormal);',
-    ' vLight=0.38+0.62*max(dot(n,normalize(vec3(-0.45,0.82,0.35))),0.0);',
-    ' vFog=clamp((-viewPos.z-11.0)/48.0,0.0,1.0);',
+    ' vNormal=n;',
+    ' vWorld=world.xyz;',
+    ' vDepth=-viewPos.z;',
+    ' vLight=0.28+0.72*max(dot(n,normalize(vec3(-0.45,0.82,0.35))),0.0);',
+    ' vFog=clamp((vDepth-17.0)/62.0,0.0,1.0);',
     '}'
   ].join('\n');
   const fs = [
     'precision mediump float;',
     'uniform vec3 uColor;',
     'uniform vec3 uFogColor;',
+    'uniform float uTime;',
     'varying float vFog;',
     'varying float vLight;',
+    'varying vec3 vWorld;',
+    'varying vec3 vNormal;',
+    'varying float vDepth;',
     'void main(){',
-    ' vec3 c=uColor*(0.48+0.52*vLight);',
-    ' gl_FragColor=vec4(mix(c,uFogColor,vFog),1.0);',
+    ' vec3 n=normalize(vNormal);',
+    ' vec3 l=normalize(vec3(-0.45,0.82,0.35));',
+    ' vec3 v=normalize(vec3(0.0,1.5,8.0)-vWorld);',
+    ' vec3 h=normalize(l+v);',
+    ' float diffuse=max(dot(n,l),0.0);',
+    ' float spec=pow(max(dot(n,h),0.0),30.0)*0.20;',
+    ' float rim=pow(1.0-max(dot(n,v),0.0),2.2)*0.16;',
+    ' float grain=sin(vWorld.x*17.0+sin(vWorld.z*11.0))*sin(vWorld.y*19.0)*0.012;',
+    ' vec3 base=uColor*(0.43+0.57*diffuse);',
+    ' base+=vec3(spec)+uColor*rim+vec3(grain);',
+    ' float haze=smoothstep(0.58,1.0,vFog);',
+    ' vec3 c=mix(base,uFogColor,vFog);',
+    ' c=mix(c,uFogColor+vec3(0.035,0.045,0.065),haze*0.22);',
+    ' c=c/(vec3(1.0)+c*0.12);',
+    ' gl_FragColor=vec4(c,1.0);',
     '}'
   ].join('\n');
   function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){throw new Error(gl.getShaderInfoLog(s)||'shader compile error');}return s;}
   const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program)||'shader link error');
   gl.useProgram(program);
-  const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),mvp:gl.getUniformLocation(program,'uMVP'),model:gl.getUniformLocation(program,'uModel'),view:gl.getUniformLocation(program,'uView'),color:gl.getUniformLocation(program,'uColor'),fog:gl.getUniformLocation(program,'uFogColor')};
+  const loc={pos:gl.getAttribLocation(program,'aPosition'),normal:gl.getAttribLocation(program,'aNormal'),mvp:gl.getUniformLocation(program,'uMVP'),model:gl.getUniformLocation(program,'uModel'),view:gl.getUniformLocation(program,'uView'),color:gl.getUniformLocation(program,'uColor'),fog:gl.getUniformLocation(program,'uFogColor'),time:gl.getUniformLocation(program,'uTime')};
   function mesh(data,indices){const p=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,p);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(indices),gl.STATIC_DRAW);return {p,ib,count:indices.length};}
   function sphere(lat,lon){const d=[],ix=[];for(let y=0;y<=lat;y++){const v=y/lat,phi=v*Math.PI;for(let x=0;x<=lon;x++){const u=x/lon,theta=u*Math.PI*2,nx=-Math.cos(theta)*Math.sin(phi),ny=Math.cos(phi),nz=Math.sin(theta)*Math.sin(phi);d.push(nx,ny,nz,nx,ny,nz);}}for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=y*(lon+1)+x,b=a+lon+1;ix.push(a,b,a+1,b,b+1,a+1);}return mesh(d,ix);}
   function cube(){const d=[],ix=[];const faces=[[[0,0,1],[[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]],[[0,0,-1],[[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1]]],[[1,0,0],[[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1]]],[[-1,0,0],[[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1]]],[[0,1,0],[[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1]]],[[0,-1,0],[[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1]]]];for(let f=0;f<faces.length;f++){const base=d.length/6,n=faces[f][0],v=faces[f][1];for(let j=0;j<4;j++)d.push(v[j][0],v[j][1],v[j][2],n[0],n[1],n[2]);ix.push(base,base+1,base+2,base,base+2,base+3);}return mesh(d,ix);}
@@ -3550,18 +3574,18 @@ const Kolobok3D = (() => {
     try{
       resize();frameNo++;
       const sky=hex(worlds[world].sky),ground=hex(worlds[world].ground);
-      gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(loc.time,frameNo*0.016);
       const pX=player?(player.x-camera)/100:0;
       const airborne=player?Math.max(0,(GROUND_Y-19-player.y)/100):0;
-      view=lookAt([pX+0.2,5.1,16.5],[pX,1.35,0],[0,1,0]);
+      const cameraLift=5.1+Math.sin(frameNo*0.012)*0.035;view=lookAt([pX+0.2,cameraLift,16.5],[pX,1.35+airborne*.16,0],[0,1,0]);
       gl.uniformMatrix4fv(loc.view,false,new Float32Array(view));vp=mul(proj,view);
       gl.uniform3fv(loc.fog,new Float32Array([sky[0],sky[1],sky[2]]));
       gl.disable(gl.CULL_FACE);
       const groundColor=[ground[0]*.78,ground[1]*.82,ground[2]*.72];
       const edgeL=camera/100-23,edgeR=camera/100+23;let cursor=edgeL;
       const visibleGaps=(Array.isArray(gaps)?gaps:[]).filter(g=>g&&g.x+g.w>camera-2300&&g.x<camera+2300).slice().sort((a,b)=>a.x-b.x);
-      for(let gi=0;gi<visibleGaps.length;gi++){const gx=visibleGaps[gi].x/100,gr=(visibleGaps[gi].x+visibleGaps[gi].w)/100;if(gx>cursor){const mid=(cursor+gx)*.5-camera/100,half=(gx-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);}draw('cube',(gx+gr)*.5-camera/100,-.66,0,Math.max(.05,(gr-gx)*.5),.035,2.4,[.07,.20,.25],0);cursor=Math.max(cursor,gr);}
-      if(cursor<edgeR){const mid=(cursor+edgeR)*.5-camera/100,half=(edgeR-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);}
+      for(let gi=0;gi<visibleGaps.length;gi++){const gx=visibleGaps[gi].x/100,gr=(visibleGaps[gi].x+visibleGaps[gi].w)/100;if(gx>cursor){const mid=(cursor+gx)*.5-camera/100,half=(gx-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);draw('cube',mid,-.79,0,half,.08,12,[ground[0]*.43,ground[1]*.40,ground[2]*.36],0);}draw('cube',(gx+gr)*.5-camera/100,-.66,0,Math.max(.05,(gr-gx)*.5),.035,2.4,[.07,.20,.25],0);cursor=Math.max(cursor,gr);}
+      if(cursor<edgeR){const mid=(cursor+edgeR)*.5-camera/100,half=(edgeR-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);draw('cube',mid,-.79,0,half,.08,12,[ground[0]*.43,ground[1]*.40,ground[2]*.36],0);}
       gl.disable(gl.CULL_FACE);
       // Layered distant hills create a broad world horizon.
       const hillA=[ground[0]*.55,ground[1]*.62,ground[2]*.58],hillB=[ground[0]*.38,ground[1]*.45,ground[2]*.43];
@@ -3573,7 +3597,7 @@ const Kolobok3D = (() => {
       draw('sphere',pX+7,8,-9,1.0,1.0,1.0,[1.0,.86,.54],0);
       for(let i=0;i<4;i++){const x=pX-10+i*7+Math.sin(frameNo*.002+i)*.3;draw('sphere',x,7.2+(i%2)*.7,-8,1.8,.34,.7,[.86,.9,.92],0);draw('sphere',x+.8,7.45+(i%2)*.7,-8,1.25,.42,.7,[.9,.93,.95],0);}
       // Water is visible in the level's gaps and in swamp worlds.
-      if(world===4||world===10||world===14){draw('cube',pX,-.28,2.8,22,.035,3.0,[.10,.35,.42],0);for(let i=0;i<12;i++)draw('cube',pX-10+i*1.8,-.22+Math.sin(frameNo*.06+i)*.015,2.5,.55,.012,.035,[.45,.72,.72],0);}
+      if(world===4||world===10||world===14){draw('cube',pX,-.28,2.8,22,.035,3.0,[.07,.27,.37],0);for(let i=0;i<16;i++){const wave=Math.sin(frameNo*.045+i*.72)*.018;draw('cube',pX-12+i*1.55,-.235+wave,2.15+Math.sin(i*1.7)*.28,.62,.009,.045,[.38,.68,.76],0);draw('cube',pX-11.2+i*1.55,-.231+wave,3.0+Math.cos(i*1.3)*.2,.38,.006,.025,[.22,.51,.63],0);}}
       // Platforms are real 3D blocks; original level coordinates remain authoritative.
       if(Array.isArray(platforms))for(let i=0;i<platforms.length;i++){const q=platforms[i];if(q&&Number.isFinite(q.x))draw('cube',(q.x-camera)/100,Math.max(.15,(GROUND_Y-(q.y||GROUND_Y))/100),0,Math.max(.3,(q.w||80)/200),.18,1.2,[.38,.29,.19],0);}
       // Collectibles.
@@ -3601,7 +3625,7 @@ const Kolobok3D = (() => {
         draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.20,.20,.22],0);
         draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.12,.12,.14],0);
         // Ground contact shadow.
-        draw('sphere',x,.015,.05,.62,.025,.38,[.12,.14,.12],0);
+        draw('sphere',x,.015,.05,.70,.025,.42,[.07,.08,.07],0);draw('sphere',x-.03,.025,.02,.49,.018,.30,[.16,.14,.10],0);
       }
       // Projectiles.
       if(Array.isArray(bullets))for(let i=0;i<bullets.length;i++){const b=bullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,0,.09,.09,.09,[1,.82,.22],0);}
