@@ -6,17 +6,33 @@
 <title>Kolobok 3D</title>
 <style>
 * { margin:0; padding:0; box-sizing:border-box; }
-body { overflow:hidden; background:#87CEEB; touch-action:none; }
-#info { position:fixed; top:10px; left:10px; color:#fff; font-family:sans-serif; font-size:14px; text-shadow:1px 1px 2px #000; z-index:10; }
+body { overflow:hidden; background:#87CEEB; touch-action:none; font-family:sans-serif; }
+#hud { position:fixed; top:10px; left:10px; color:#fff; text-shadow:1px 1px 2px #000; z-index:10; font-size:16px; }
+#hud div { margin:4px 0; }
+#healthBar { width:200px; height:16px; background:rgba(0,0,0,0.5); border:1px solid #fff; border-radius:8px; overflow:hidden; }
+#healthFill { height:100%; background:linear-gradient(90deg,#ff4444,#ff8844); transition:width 0.2s; }
+#score { font-size:18px; font-weight:bold; }
+#gameOver { position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.7); display:none; flex-direction:column; align-items:center; justify-content:center; z-index:20; color:#fff; }
+#gameOver h1 { font-size:48px; margin-bottom:20px; }
+#gameOver button { padding:12px 32px; font-size:20px; background:#FFD700; border:none; border-radius:8px; cursor:pointer; }
+#touchHint { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); color:rgba(255,255,255,0.6); font-size:12px; text-shadow:1px 1px 2px #000; }
 </style>
 </head>
 <body>
-<div id="info">Kolobok 3D</div>
+<div id="hud">
+  <div id="healthBar"><div id="healthFill" style="width:100%"></div></div>
+  <div id="score">Score: 0 | Kills: 0</div>
+</div>
+<div id="gameOver">
+  <h1 id="goText">Game Over</h1>
+  <button onclick="restart()">Restart</button>
+</div>
+<div id="touchHint">Left: move | Right: camera | Tap: attack</div>
 <script src="three.min.js"></script>
 <script>
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x87CEEB);
-scene.fog = new THREE.Fog(0x87CEEB, 30, 120);
+scene.fog = new THREE.Fog(0x87CEEB, 40, 150);
 
 const camera = new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 200);
 camera.position.set(0, 8, 12);
@@ -36,197 +52,291 @@ sun.shadow.mapSize.width = 2048;
 sun.shadow.mapSize.height = 2048;
 sun.shadow.camera.near = 0.5;
 sun.shadow.camera.far = 200;
-sun.shadow.camera.left = -60;
-sun.shadow.camera.right = 60;
-sun.shadow.camera.top = 60;
-sun.shadow.camera.bottom = -60;
+sun.shadow.camera.left = -80;
+sun.shadow.camera.right = 80;
+sun.shadow.camera.top = 80;
+sun.shadow.camera.bottom = -80;
 scene.add(sun);
-
 const ambient = new THREE.AmbientLight(0x404060, 0.6);
 scene.add(ambient);
-
 const hemi = new THREE.HemisphereLight(0x87CEEB, 0x3a5f0b, 0.4);
 scene.add(hemi);
 
-// Ground
-const groundGeo = new THREE.PlaneGeometry(200, 200, 50, 50);
+// Ground with terrain
+const groundGeo = new THREE.PlaneGeometry(200, 200, 80, 80);
 const groundMat = new THREE.MeshStandardMaterial({ color:0x3a7d32, roughness:0.9 });
 const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.rotation.x = -Math.PI/2;
 ground.receiveShadow = true;
 scene.add(ground);
-
-// Terrain bumps
 const pos = groundGeo.attributes.position;
 for(let i=0;i<pos.count;i++){
   const x=pos.getX(i), y=pos.getY(i);
-  const h = Math.sin(x*0.1)*2 + Math.cos(y*0.1)*2 + Math.sin(x*0.05+y*0.05)*3;
+  const h = Math.sin(x*0.08)*3 + Math.cos(y*0.08)*3 + Math.sin(x*0.03+y*0.03)*4;
   pos.setZ(i, h);
 }
 groundGeo.computeVertexNormals();
 
-// Kolobok (golden sphere)
+function terrainHeight(x,z){ return Math.sin(x*0.08)*3 + Math.cos(z*0.08)*3 + Math.sin(x*0.03+z*0.03)*4; }
+
+// Kolobok
 const kolobokGeo = new THREE.SphereGeometry(1.2, 32, 32);
 const kolobokMat = new THREE.MeshStandardMaterial({ color:0xFFD700, metalness:0.3, roughness:0.4, emissive:0x332200, emissiveIntensity:0.2 });
 const kolobok = new THREE.Mesh(kolobokGeo, kolobokMat);
 kolobok.position.set(0, 2, 0);
 kolobok.castShadow = true;
 scene.add(kolobok);
-
-// Face
 const eyeGeo = new THREE.SphereGeometry(0.15, 16, 16);
 const eyeMat = new THREE.MeshStandardMaterial({ color:0x111111 });
-const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
-leftEye.position.set(-0.35, 0.3, 1.0);
-kolobok.add(leftEye);
-const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
-rightEye.position.set(0.35, 0.3, 1.0);
-kolobok.add(rightEye);
-
-const mouthGeo = new THREE.TorusGeometry(0.25, 0.06, 8, 16, Math.PI);
+const le = new THREE.Mesh(eyeGeo, eyeMat); le.position.set(-0.35,0.3,1.0); kolobok.add(le);
+const re = new THREE.Mesh(eyeGeo, eyeMat); re.position.set(0.35,0.3,1.0); kolobok.add(re);
+const mouthGeo = new THREE.TorusGeometry(0.25,0.06,8,16,Math.PI);
 const mouthMat = new THREE.MeshStandardMaterial({ color:0x8B0000 });
-const mouth = new THREE.Mesh(mouthGeo, mouthMat);
-mouth.position.set(0, -0.2, 1.0);
-mouth.rotation.x = Math.PI;
-kolobok.add(mouth);
+const mouth = new THREE.Mesh(mouthGeo, mouthMat); mouth.position.set(0,-0.2,1.0); mouth.rotation.x=Math.PI; kolobok.add(mouth);
 
 // Trees
-function createTree(x, z, scale) {
-  const group = new THREE.Group();
-  // Trunk
-  const trunkGeo = new THREE.CylinderGeometry(0.15*scale, 0.25*scale, 3*scale, 8);
-  const trunkMat = new THREE.MeshStandardMaterial({ color:0x5C3317, roughness:0.9 });
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 1.5*scale;
-  trunk.castShadow = true;
-  group.add(trunk);
-  // Crown
-  const crownGeo = new THREE.SphereGeometry(1.5*scale, 12, 12);
-  const crownMat = new THREE.MeshStandardMaterial({ color:0x228B22, roughness:0.8 });
-  const crown = new THREE.Mesh(crownGeo, crownMat);
-  crown.position.y = 4*scale;
-  crown.castShadow = true;
-  group.add(crown);
-  group.position.set(x, 0, z);
-  // Height from terrain
-  const h = Math.sin(x*0.1)*2 + Math.cos(z*0.1)*2 + Math.sin(x*0.05+z*0.05)*3;
-  group.position.y = h;
-  scene.add(group);
+function createTree(x,z,scale){
+  const g=new THREE.Group();
+  const trunkGeo=new THREE.CylinderGeometry(0.15*scale,0.25*scale,3*scale,8);
+  const trunkMat=new THREE.MeshStandardMaterial({color:0x5C3317,roughness:0.9});
+  const trunk=new THREE.Mesh(trunkGeo,trunkMat); trunk.position.y=1.5*scale; trunk.castShadow=true; g.add(trunk);
+  const crownGeo=new THREE.SphereGeometry(1.5*scale,12,12);
+  const crownMat=new THREE.MeshStandardMaterial({color:0x228B22,roughness:0.8});
+  const crown=new THREE.Mesh(crownGeo,crownMat); crown.position.y=4*scale; crown.castShadow=true; g.add(crown);
+  const h=terrainHeight(x,z);
+  g.position.set(x,h,z);
+  scene.add(g);
 }
-
-for(let i=0;i<80;i++){
-  const x = (Math.random()-0.5)*160;
-  const z = (Math.random()-0.5)*160;
-  if(Math.abs(x)<5 && Math.abs(z)<5) continue;
-  createTree(x, z, 0.7+Math.random()*0.6);
+for(let i=0;i<120;i++){
+  const x=(Math.random()-0.5)*180, z=(Math.random()-0.5)*180;
+  if(Math.abs(x)<8 && Math.abs(z)<8) continue;
+  createTree(x,z,0.7+Math.random()*0.6);
 }
 
 // Rocks
-for(let i=0;i<40;i++){
-  const x = (Math.random()-0.5)*180;
-  const z = (Math.random()-0.5)*180;
-  const r = 0.3+Math.random()*1.2;
-  const rockGeo = new THREE.DodecahedronGeometry(r, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color:0x808080, roughness:0.95 });
-  const rock = new THREE.Mesh(rockGeo, rockMat);
-  const h = Math.sin(x*0.1)*2 + Math.cos(z*0.1)*2 + Math.sin(x*0.05+z*0.05)*3;
-  rock.position.set(x, h+r*0.3, z);
-  rock.castShadow = true;
+for(let i=0;i<50;i++){
+  const x=(Math.random()-0.5)*190, z=(Math.random()-0.5)*190;
+  const r=0.3+Math.random()*1.5;
+  const rockGeo=new THREE.DodecahedronGeometry(r,0);
+  const rockMat=new THREE.MeshStandardMaterial({color:0x808080,roughness:0.95});
+  const rock=new THREE.Mesh(rockGeo,rockMat);
+  const h=terrainHeight(x,z);
+  rock.position.set(x,h+r*0.3,z);
+  rock.castShadow=true;
   scene.add(rock);
 }
 
 // Water
-const waterGeo = new THREE.PlaneGeometry(60, 60);
-const waterMat = new THREE.MeshStandardMaterial({ color:0x1E90FF, transparent:true, opacity:0.6, roughness:0.1, metalness:0.3 });
-const water = new THREE.Mesh(waterGeo, waterMat);
-water.rotation.x = -Math.PI/2;
-water.position.set(40, 0.5, -30);
+const waterGeo=new THREE.PlaneGeometry(80,80);
+const waterMat=new THREE.MeshStandardMaterial({color:0x1E90FF,transparent:true,opacity:0.5,roughness:0.1,metalness:0.3});
+const water=new THREE.Mesh(waterGeo,waterMat);
+water.rotation.x=-Math.PI/2;
+water.position.set(50,0.3,-40);
 scene.add(water);
 
-// Controls
-let yaw = 0, pitch = 0.3;
-let moveX = 0, moveZ = 0;
-const keys = {};
-let touchStartX = 0, touchStartY = 0;
-let isDragging = false;
+// Enemies
+const enemies=[];
+const enemyGeo=new THREE.SphereGeometry(0.8,16,16);
+const enemyMat=new THREE.MeshStandardMaterial({color:0x8B0000,roughness:0.7,emissive:0x330000,emissiveIntensity:0.3});
+for(let i=0;i<8;i++){
+  const e=new THREE.Mesh(enemyGeo,enemyMat.clone());
+  const x=(Math.random()-0.5)*150, z=(Math.random()-0.5)*150;
+  const h=terrainHeight(x,z);
+  e.position.set(x,h+0.8,z);
+  e.castShadow=true;
+  e.userData={hp:3,speed:2+Math.random()*2,dir:Math.random()*Math.PI*2,alive:true};
+  scene.add(e);
+  enemies.push(e);
+}
 
-window.addEventListener('touchstart', e => {
-  if(e.touches.length === 1){
-    const t = e.touches[0];
-    if(t.clientX < window.innerWidth/2){
-      isDragging = true;
-      touchStartX = t.clientX;
-      touchStartY = t.clientY;
+// Game state
+let health=100, score=0, kills=0, gameOver=false;
+const healthFill=document.getElementById('healthFill');
+const scoreEl=document.getElementById('score');
+const gameOverEl=document.getElementById('gameOver');
+const goText=document.getElementById('goText');
+
+// Audio
+const audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+function playSound(freq,dur,type='square'){
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.type=type; osc.frequency.value=freq;
+  gain.gain.setValueAtTime(0.1,audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime+dur);
+}
+
+// Controls
+let yaw=0, pitch=0.3;
+let moveX=0, moveZ=0;
+let isDragging=false, touchId=null;
+const keys={};
+
+window.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  for(const t of e.changedTouches){
+    if(t.clientX<window.innerWidth/2){
+      isDragging=true; touchId=t.identifier;
+      moveX=0; moveZ=0;
+    } else {
+      // Attack
+      if(!gameOver) attack();
     }
   }
-});
-window.addEventListener('touchmove', e => {
+},{passive:false});
+
+window.addEventListener('touchmove',e=>{
   e.preventDefault();
-  if(e.touches.length === 1 && isDragging){
-    const t = e.touches[0];
-    const dx = t.clientX - touchStartX;
-    const dy = t.clientY - touchStartY;
-    moveX = Math.max(-1, Math.min(1, dx/60));
-    moveZ = Math.max(-1, Math.min(1, dy/60));
-  } else if(e.touches.length === 1){
-    const t = e.touches[0];
-    yaw -= t.movementX * 0.005;
-    pitch = Math.max(-0.5, Math.min(1.2, pitch + t.movementY * 0.005));
+  for(const t of e.changedTouches){
+    if(t.identifier===touchId){
+      const dx=t.clientX-window.innerWidth*0.25;
+      const dy=t.clientY-window.innerHeight*0.5;
+      moveX=Math.max(-1,Math.min(1,dx/80));
+      moveZ=Math.max(-1,Math.min(1,dy/80));
+    }
   }
-}, {passive:false});
-window.addEventListener('touchend', () => { isDragging=false; moveX=0; moveZ=0; });
+},{passive:false});
 
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth/window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+window.addEventListener('touchend',e=>{
+  for(const t of e.changedTouches){
+    if(t.identifier===touchId){ isDragging=false; touchId=null; moveX=0; moveZ=0; }
+  }
 });
 
-const clock = new THREE.Clock();
+function attack(){
+  playSound(600,0.1,'sawtooth');
+  // Check nearby enemies
+  for(const e of enemies){
+    if(!e.userData.alive) continue;
+    const dist=kolobok.position.distanceTo(e.position);
+    if(dist<3){
+      e.userData.hp--;
+      e.material.emissiveIntensity=1;
+      setTimeout(()=>{ if(e.userData.alive) e.material.emissiveIntensity=0.3; },200);
+      if(e.userData.hp<=0){
+        e.userData.alive=false;
+        scene.remove(e);
+        kills++;
+        score+=100;
+        playSound(200,0.3,'square');
+        updateHUD();
+      }
+    }
+  }
+}
+
+function updateHUD(){
+  healthFill.style.width=health+'%';
+  scoreEl.textContent='Score: '+score+' | Kills: '+kills+'/'+enemies.length;
+  if(kills>=enemies.length && !gameOver){
+    gameOver=true; goText.textContent='Victory!'; gameOverEl.style.display='flex';
+    playSound(523,0.2); setTimeout(()=>playSound(659,0.2),200); setTimeout(()=>playSound(784,0.3),400);
+  }
+}
+
+function takeDamage(amount){
+  if(gameOver) return;
+  health=Math.max(0,health-amount);
+  playSound(150,0.2,'sawtooth');
+  kolobok.material.emissiveIntensity=1;
+  setTimeout(()=>kolobok.material.emissiveIntensity=0.2,300);
+  updateHUD();
+  if(health<=0){ gameOver=true; goText.textContent='Game Over'; gameOverEl.style.display='flex'; playSound(200,0.5,'sawtooth'); }
+}
+
+function restart(){
+  health=100; score=0; kills=0; gameOver=false;
+  kolobok.position.set(0,2,0);
+  // Respawn enemies
+  for(const e of enemies){
+    if(!e.userData.alive){
+      e.userData.alive=true; e.userData.hp=3;
+      const x=(Math.random()-0.5)*150, z=(Math.random()-0.5)*150;
+      const h=terrainHeight(x,z);
+      e.position.set(x,h+0.8,z);
+      scene.add(e);
+    }
+  }
+  gameOverEl.style.display='none';
+  updateHUD();
+}
+
+window.addEventListener('resize',()=>{
+  camera.aspect=window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth,window.innerHeight);
+});
+
+const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
-  const dt = clock.getDelta();
+  const dt=clock.getDelta();
+  if(gameOver){ renderer.render(scene,camera); return; }
 
   // Camera follow
-  const camDist = 12;
-  const camHeight = 6;
-  const behindX = kolobok.position.x - Math.sin(yaw)*camDist;
-  const behindZ = kolobok.position.z - Math.cos(yaw)*camDist;
-  camera.position.x += (behindX - camera.position.x)*0.08;
-  camera.position.y += (kolobok.position.y + camHeight - camera.position.y)*0.08;
-  camera.position.z += (behindZ - camera.position.z)*0.08;
-  camera.lookAt(kolobok.position.x, kolobok.position.y+1, kolobok.position.z);
+  const camDist=12, camHeight=6;
+  const behindX=kolobok.position.x-Math.sin(yaw)*camDist;
+  const behindZ=kolobok.position.z-Math.cos(yaw)*camDist;
+  camera.position.x+=(behindX-camera.position.x)*0.08;
+  camera.position.y+=(kolobok.position.y+camHeight-camera.position.y)*0.08;
+  camera.position.z+=(behindZ-camera.position.z)*0.08;
+  camera.lookAt(kolobok.position.x,kolobok.position.y+1,kolobok.position.z);
 
   // Movement
-  const speed = 5;
-  const fwdX = Math.sin(yaw);
-  const fwdZ = Math.cos(yaw);
-  const rightX = Math.cos(yaw);
-  const rightZ = -Math.sin(yaw);
-  const mx = moveX*rightX + moveZ*fwdX;
-  const mz = moveX*rightZ + moveZ*fwdZ;
-  kolobok.position.x += mx*speed*dt;
-  kolobok.position.z += mz*speed*dt;
+  const speed=6;
+  const fwdX=Math.sin(yaw), fwdZ=Math.cos(yaw);
+  const rightX=Math.cos(yaw), rightZ=-Math.sin(yaw);
+  const mx=moveX*rightX+moveZ*fwdX;
+  const mz=moveX*rightZ+moveZ*fwdZ;
+  kolobok.position.x+=mx*speed*dt;
+  kolobok.position.z+=mz*speed*dt;
+  const h=terrainHeight(kolobok.position.x,kolobok.position.z);
+  kolobok.position.y+=(h+1.2-kolobok.position.y)*0.1;
+  if(Math.abs(mx)+Math.abs(mz)>0.1){
+    const targetYaw=Math.atan2(mx,mz);
+    kolobok.rotation.y+=(targetYaw-kolobok.rotation.y)*0.15;
+  }
+  kolobok.position.y+=Math.sin(clock.elapsedTime*4)*0.02;
 
-  // Terrain height
-  const h = Math.sin(kolobok.position.x*0.1)*2 + Math.cos(kolobok.position.z*0.1)*2 + Math.sin(kolobok.position.x*0.05+kolobok.position.z*0.05)*3;
-  kolobok.position.y += (h+1.2 - kolobok.position.y)*0.1;
-
-  // Rotate Kolobok to face movement direction
-  if(Math.abs(mx)+Math.abs(mz) > 0.1){
-    const targetYaw = Math.atan2(mx, mz);
-    kolobok.rotation.y += (targetYaw - kolobok.rotation.y)*0.15;
+  // Enemy AI
+  for(const e of enemies){
+    if(!e.userData.alive) continue;
+    const dx=kolobok.position.x-e.position.x;
+    const dz=kolobok.position.z-e.position.z;
+    const dist=Math.sqrt(dx*dx+dz*dz);
+    if(dist<25){
+      // Chase
+      const nx=dx/dist, nz=dz/dist;
+      const eh=terrainHeight(e.position.x,e.position.z);
+      e.position.x+=nx*e.userData.speed*dt;
+      e.position.z+=nz*e.userData.speed*dt;
+      e.position.y+=(eh+0.8-e.position.y)*0.1;
+      // Attack
+      if(dist<2){
+        if(!e.userData.lastHit || Date.now()-e.userData.lastHit>1000){
+          e.userData.lastHit=Date.now();
+          takeDamage(5);
+        }
+      }
+    } else {
+      // Patrol
+      e.userData.dir+= (Math.random()-0.5)*0.5*dt;
+      e.position.x+=Math.sin(e.userData.dir)*e.userData.speed*0.5*dt;
+      e.position.z+=Math.cos(e.userData.dir)*e.userData.speed*0.5*dt;
+      const eh=terrainHeight(e.position.x,e.position.z);
+      e.position.y+=(eh+0.8-e.position.y)*0.1;
+    }
   }
 
-  // Animate Kolobok (bobbing)
-  kolobok.position.y += Math.sin(clock.elapsedTime*4)*0.02;
-
   // Water animation
-  water.position.y = 0.5 + Math.sin(clock.elapsedTime*0.5)*0.15;
+  water.position.y=0.3+Math.sin(clock.elapsedTime*0.5)*0.15;
 
-  renderer.render(scene, camera);
+  renderer.render(scene,camera);
 }
 animate();
+updateHUD();
 </script>
 </body>
 </html>
