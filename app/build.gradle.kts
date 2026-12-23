@@ -10,10 +10,14 @@ val generatedAssets = layout.buildDirectory.dir("generated/kolobok/assets")
 val syncGameAssets by tasks.registering(Copy::class) {
     description = "Кладёт корневой index.html в assets APK"
     from(gameSource)
+    from(rootProject.layout.projectDirectory.file("game3d.js"))
     into(generatedAssets)
     doFirst {
         check(gameSource.asFile.exists()) {
             "Не найден ${gameSource.asFile.path} — собирать нечего."
+        }
+        check(rootProject.file("game3d.js").exists()) {
+            "Не найден game3d.js — движок 3D не будет включён в APK."
         }
     }
 }
