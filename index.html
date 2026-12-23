@@ -3591,7 +3591,7 @@ const Kolobok3D = (() => {
       for(let gi=0;gi<visibleGaps.length;gi++){const gx=visibleGaps[gi].x/100,gr=(visibleGaps[gi].x+visibleGaps[gi].w)/100;if(gx>cursor){const mid=(cursor+gx)*.5-camera/100,half=(gx-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);draw('cube',mid,-.79,0,half,.08,12,[ground[0]*.43,ground[1]*.40,ground[2]*.36],0);}draw('cube',(gx+gr)*.5-camera/100,-.66,0,Math.max(.05,(gr-gx)*.5),.035,2.4,[.07,.20,.25],0);cursor=Math.max(cursor,gr);}
       if(cursor<edgeR){const mid=(cursor+edgeR)*.5-camera/100,half=(edgeR-cursor)*.5;draw('cube',mid,-.42,0,half,.42,12,groundColor,0);draw('cube',mid,-.79,0,half,.08,12,[ground[0]*.43,ground[1]*.40,ground[2]*.36],0);}
       // Fine rolling surface on top of the solid collision floor. Height amplitude stays subtle to preserve gameplay alignment.
-      draw('terrain',pX,-.012,0,23,.32,17,[Math.min(1,ground[0]*1.18),Math.min(1,ground[1]*1.18),Math.min(1,ground[2]*1.18)],0);
+      let terrainCursor=edgeL;for(let gi=0;gi<visibleGaps.length;gi++){const gx=visibleGaps[gi].x/100,gr=(visibleGaps[gi].x+visibleGaps[gi].w)/100;if(gx>terrainCursor)draw('terrain',(terrainCursor+gx)*.5-camera/100,.015,0,(gx-terrainCursor)*.5,.45,17,[Math.min(1,ground[0]*1.18),Math.min(1,ground[1]*1.18),Math.min(1,ground[2]*1.18)],0);terrainCursor=Math.max(terrainCursor,gr);}if(terrainCursor<edgeR)draw('terrain',(terrainCursor+edgeR)*.5-camera/100,.015,0,(edgeR-terrainCursor)*.5,.45,17,[Math.min(1,ground[0]*1.18),Math.min(1,ground[1]*1.18),Math.min(1,ground[2]*1.18)],0);
       gl.disable(gl.CULL_FACE);
       // Layered distant hills create a broad world horizon.
       const hillA=[ground[0]*.55,ground[1]*.62,ground[2]*.58],hillB=[ground[0]*.38,ground[1]*.45,ground[2]*.43];
