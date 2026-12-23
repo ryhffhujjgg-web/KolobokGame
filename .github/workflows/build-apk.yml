@@ -1,0 +1,59 @@
+name: Build Kolobok Android APK
+
+on:
+  push:
+    branches:
+      - feature/apk-webgl-visual-port
+    paths:
+      - "Kolobok3D/**"
+      - ".github/workflows/build-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build tools
+        run: |
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar" >> "$GITHUB_ENV"
+
+      - name: Build and verify APK
+        working-directory: Kolobok3D
+        env:
+          MIN_SDK: "26"
+          TARGET_SDK: "35"
+          VERSION_CODE: "2"
+          VERSION_NAME: "1.2-visual"
+        run: |
+          chmod +x build-apk.sh
+          ./build-apk.sh .
+          APK="build/com.kolobok.game.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          apksigner verify --verbose "$APK"
+          sha256sum "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kolobok-Android-APK-visual
+          path: Kolobok3D/build/com.kolobok.game.apk
+          if-no-files-found: error
+          retention-days: 14
