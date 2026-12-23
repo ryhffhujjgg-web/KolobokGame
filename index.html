@@ -3488,7 +3488,7 @@ const ENEMY_DRAW = {
 
 
 /* Kolobok 3D renderer — procedural low-poly world, WebGL 1 compatible. */
-const Kolobok3D = (() => {
+let Kolobok3D; try { Kolobok3D = (() => {
   const canvas = document.getElementById('game3d');
   if (!canvas) return {ready:false, render:function(){}};
   const gl = canvas.getContext('webgl', {alpha:false, antialias:false, depth:true, stencil:false, powerPreference:'high-performance'});
@@ -3665,7 +3665,7 @@ const Kolobok3D = (() => {
   }
   window.addEventListener('resize',resize,{passive:true});
   return {ready:true,render:render,gl:gl};
-})();
+})(); } catch(initError) { console.error('Kolobok 3D initialization:',initError); const fallbackCanvas=document.getElementById('game3d'); if(fallbackCanvas) fallbackCanvas.style.display='none'; const legacyCanvas=document.getElementById('game'); if(legacyCanvas) legacyCanvas.style.display='block'; Kolobok3D={ready:false,render:function(){}}; }
 window.Kolobok3D=Kolobok3D;
 
 function draw() {
