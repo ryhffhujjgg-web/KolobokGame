@@ -1,20 +1,19 @@
 # Kolobok Unity
 
-Новая ветка подготовки проекта на Unity 6 + URP для Android.
+Подготовка новой мобильной 3D-игры на Unity 6 + Universal Render Pipeline.
 
 ## Состав
 - Unity Editor: 6000.0.38f1
-- Render pipeline: URP 17.0.3
+- URP: 17.0.3
 - Input System: 1.11.2
 - TextMeshPro: 3.2.0
 - Стартовая сцена: Assets/Scenes/Main.unity
-- Первый процедурный прототип: Assets/Scripts/KolobokBootstrap.cs
+- Начальный процедурный набросок: Assets/Scripts/KolobokBootstrap.cs
 
-## Сборка
-GitHub Actions workflow расположен в `.github/workflows/unity-android.yml`.
-Для GameCI нужны GitHub Actions secrets:
-- UNITY_LICENSE — содержимое Unity Personal .ulf
-- UNITY_EMAIL — почта Unity ID
-- UNITY_PASSWORD — пароль Unity ID
+## Облачная сборка без ПК
+Основной путь — Unity Build Automation. Инструкция с настройкой через браузер телефона находится в BUILD_SETUP_RU.md.
 
-Не добавляйте лицензионные файлы или пароли в репозиторий.
+Запасной workflow GameCI: ../.github/workflows/unity-android.yml. Для него нужны GitHub Actions secrets UNITY_LICENSE (.ulf), UNITY_EMAIL и UNITY_PASSWORD. Не публикуйте лицензионный файл или пароль в репозитории.
+
+## Проверка
+Проект пока не прошёл импорт/компиляцию в Unity Editor. Первый APK ещё не собран и не проверен на Android.
