@@ -87,6 +87,14 @@ func _build_world() -> void:
     var trunk_mat := _mat(Color(0.22, 0.13, 0.075))
     var leaf_a := _mat(Color(0.10, 0.28, 0.14))
     var leaf_b := _mat(Color(0.17, 0.37, 0.18))
+    var floor_body := StaticBody3D.new()
+    floor_body.position = Vector3(0, -0.65, -WORLD_LENGTH * 0.5)
+    add_child(floor_body)
+    var floor_shape := CollisionShape3D.new()
+    var floor_box := BoxShape3D.new()
+    floor_box.size = Vector3(90, 1, WORLD_LENGTH)
+    floor_shape.shape = floor_box
+    floor_body.add_child(floor_shape)
     var ground := _box(self, Vector3(90, 1, WORLD_LENGTH), Vector3(0, -0.65, -WORLD_LENGTH * 0.5), grass)
     ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _box(self, Vector3(7, 0.06, WORLD_LENGTH), Vector3(0, -0.10, -WORLD_LENGTH * 0.5), path_mat)
