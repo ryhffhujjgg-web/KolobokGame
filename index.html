@@ -4250,7 +4250,7 @@ function updateEnemies() {
       e.vy = 0;
       e.onGround = true;
     }
-    if (Math.abs(player.x - e.x) < 35 && Math.abs(player.y - e.y) < 35) {
+    if (sameDepth(player,e) && Math.abs(player.x - e.x) < 35 && Math.abs(player.y - e.y) < 35) {
       if (player.vy > 0 && player.y < e.y - 10) {
         e.alive = false;
         player.vy = -10;
@@ -4286,7 +4286,7 @@ function updateGopniks() {
       if (g.x > g.max) g.vx = -Math.abs(g.vx) || -.8;
     }
     g.x += g.vx;
-    if (Math.abs(player.x - g.x) < 35 && Math.abs(player.y - g.y) < 35) {
+    if (sameDepth(player,g) && Math.abs(player.x - g.x) < 35 && Math.abs(player.y - g.y) < 35) {
       if (player.vy > 0 && player.y < g.y - 10) {
         g.alive = false;
         player.vy = -10;
@@ -4323,7 +4323,7 @@ function updateLizards() {
       l.vy = 0;
       l.onGround = true;
     } else l.onGround = false;
-    if (Math.abs(player.x - l.x) < 35 && Math.abs(player.y - l.y) < 35) {
+    if (sameDepth(player,l) && Math.abs(player.x - l.x) < 35 && Math.abs(player.y - l.y) < 35) {
       if (player.vy > 0 && player.y < l.y - 10) {
         l.alive = false;
         player.vy = -10;
@@ -4360,7 +4360,7 @@ function updateBears() {
       b.st = .9;
       sound(200, .1, 'square', .08);
     }
-    if (Math.abs(player.x - b.x) < 45 && Math.abs(player.y - b.y) < 45) {
+    if (sameDepth(player,b) && Math.abs(player.x - b.x) < 45 && Math.abs(player.y - b.y) < 45) {
       if (player.vy > 0 && player.y < b.y - 15) {
         b.hp--;
         b.hurtFlash = 20;
@@ -4403,7 +4403,7 @@ function updateWitches() {
       sound(300, .08, 'sawtooth', .07);
       spawnParticles(w.x, w.y, '#c158dc', 5, 3, 2, .02);
     }
-    if (Math.abs(player.x - w.x) < 40 && Math.abs(player.y - w.y) < 40) hurtPlayer();
+    if (sameDepth(player,w) && Math.abs(player.x - w.x) < 40 && Math.abs(player.y - w.y) < 40) hurtPlayer();
   }
 }
 
@@ -4425,7 +4425,7 @@ function updateMermaidsSharks() {
       m.shootTimer = 100 + Math.random() * 50;
       sound(820, .1, 'sine', .06);
     }
-    if (Math.abs(player.x - m.x) < 30 && Math.abs(player.y - m.y) < 30) hurtPlayer();
+    if (sameDepth(player,m) && Math.abs(player.x - m.x) < 30 && Math.abs(player.y - m.y) < 30) hurtPlayer();
   }
   for (const s of sharks) {
     if (!s.alive) continue;
@@ -4433,7 +4433,7 @@ function updateMermaidsSharks() {
     s.x += s.vx;
     s.y = GROUND_Y - 30 + Math.sin(frame * .1) * 20;
     if (s.x < 80 || s.x > LEVEL_WIDTH - 80) s.vx *= -1;
-    if (Math.abs(player.x - s.x) < 40 && Math.abs(player.y - s.y) < 30) hurtPlayer();
+    if (sameDepth(player,s) && Math.abs(player.x - s.x) < 40 && Math.abs(player.y - s.y) < 30) hurtPlayer();
   }
 }
 
@@ -4452,7 +4452,7 @@ function updateTrees() {
       t.sq = 1.12;
       t.st = .9;
     }
-    if (Math.abs(player.x - t.x) < 40 && Math.abs(player.y - t.y) < 40) hurtPlayer();
+    if (sameDepth(player,t) && Math.abs(player.x - t.x) < 40 && Math.abs(player.y - t.y) < 40) hurtPlayer();
   }
 }
 
@@ -4553,14 +4553,14 @@ function updateBullets() {
     b.y += (b.vy || 0);
     b.life--;
     for (const g of gopniks) {
-      if (g.alive && Math.abs(b.x - g.x) < 30 && Math.abs(b.y - g.y) < 32) {
+      if (g.alive && sameDepth(b,g) && Math.abs(b.x - g.x) < 30 && Math.abs(b.y - g.y) < 32) {
         g.alive = false;
         b.life = 0;
         killReward(g.x, g.y, 1, 'А семки есть?');
       }
     }
     for (const e of enemies) {
-      if (e.alive && Math.abs(b.x - e.x) < 30 && Math.abs(b.y - e.y) < 35) {
+      if (e.alive && sameDepth(b,e) && Math.abs(b.x - e.x) < 30 && Math.abs(b.y - e.y) < 35) {
         e.alive = false;
         b.life = 0;
         if (Math.random() < .25) pickups.push({x: e.x, y: e.y - 20, type: ['apple', 'lightning', 'shield'][Math.floor(Math.random() * 3)]});
@@ -4568,7 +4568,7 @@ function updateBullets() {
       }
     }
     for (const w of witches) {
-      if (w.alive && Math.abs(b.x - w.x) < 35 && Math.abs(b.y - w.y) < 40) {
+      if (w.alive && sameDepth(b,w) && Math.abs(b.x - w.x) < 35 && Math.abs(b.y - w.y) < 40) {
         w.alive = false;
         b.life = 0;
         if (Math.random() < .35) pickups.push({x: w.x, y: w.y, type: 'apple'});
@@ -4576,14 +4576,14 @@ function updateBullets() {
       }
     }
     for (const l of lizards) {
-      if (l.alive && Math.abs(b.x - l.x) < 30 && Math.abs(b.y - l.y) < 26) {
+      if (l.alive && sameDepth(b,l) && Math.abs(b.x - l.x) < 30 && Math.abs(b.y - l.y) < 26) {
         l.alive = false;
         b.life = 0;
         killReward(l.x, l.y, 1, 'Ай!');
       }
     }
     for (const br of bears) {
-      if (br.alive && Math.abs(b.x - br.x) < 32 && Math.abs(b.y - br.y) < 34) {
+      if (br.alive && sameDepth(b,br) && Math.abs(b.x - br.x) < 32 && Math.abs(b.y - br.y) < 34) {
         br.hp--;
         br.hurtFlash = 20;
         b.life = 0;
@@ -4598,21 +4598,21 @@ function updateBullets() {
       }
     }
     for (const m of mermaids) {
-      if (m.alive && Math.abs(b.x - m.x) < 30 && Math.abs(b.y - m.y) < 32) {
+      if (m.alive && sameDepth(b,m) && Math.abs(b.x - m.x) < 30 && Math.abs(b.y - m.y) < 32) {
         m.alive = false;
         b.life = 0;
         killReward(m.x, m.y, 2, 'Ай!');
       }
     }
     for (const s of sharks) {
-      if (s.alive && Math.abs(b.x - s.x) < 40 && Math.abs(b.y - s.y) < 30) {
+      if (s.alive && sameDepth(b,s) && Math.abs(b.x - s.x) < 40 && Math.abs(b.y - s.y) < 30) {
         s.alive = false;
         b.life = 0;
         killReward(s.x, s.y, 2, 'Ай!');
       }
     }
     for (const t of trees) {
-      if (t.alive && Math.abs(b.x - t.x) < 40 && Math.abs(b.y - t.y) < 50) {
+      if (t.alive && sameDepth(b,t) && Math.abs(b.x - t.x) < 40 && Math.abs(b.y - t.y) < 50) {
         t.hp--;
         b.life = 0;
         spawnParticles(t.x, t.y, '#5cff5c', 10, 5, 3);
