@@ -308,6 +308,8 @@ button.ctrl:active {
 #dash.cool {
   opacity: .45;
 }
+button.ctrl.depth-ctrl { width:52px; min-width:52px; height:52px; font-size:19px; background:#365b72; }
+@media (max-height:450px) { button.ctrl.depth-ctrl { width:44px; min-width:44px; height:44px; font-size:16px; } }
 @media (max-height: 450px) {
   button.ctrl {
     width: 54px;
@@ -460,6 +462,8 @@ button.ctrl:active {
   <div class="left-group">
     <button class="ctrl" id="left">◀</button>
     <button class="ctrl" id="right">▶</button>
+    <button class="ctrl depth-ctrl" id="depth-far" title="Шаг в глубину">↗</button>
+    <button class="ctrl depth-ctrl" id="depth-near" title="Шаг к камере">↙</button>
   </div>
   <div class="right-group">
     <button class="ctrl" id="dash">⚡</button>
@@ -484,6 +488,7 @@ const COMIC_PAGES_KEY = 'kolobok_comic_pages_v1';
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const sameDepth = (a,b,r=.88) => Math.abs((a&&Number.isFinite(a.depth)?a.depth:0)-(b&&Number.isFinite(b.depth)?b.depth:0))<=r;
 ctx.lineJoin = 'round';
 ctx.lineCap = 'round';
 
@@ -3585,6 +3590,7 @@ let Kolobok3D; try { Kolobok3D = (() => {
       const sky=hex(worlds[world].sky),ground=hex(worlds[world].ground);
       gl.clearColor(sky[0],sky[1],sky[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform1f(loc.time,frameNo*0.016);
       const pX=player?(player.x-camera)/100:0;
+      const heroZ=player&&Number.isFinite(player.depth)?player.depth:0;
       const airborne=player?Math.max(0,(GROUND_Y-19-player.y)/100):0;
       // Smooth over-the-shoulder chase camera: it trails the hero and looks into the level.
       cameraX+=(pX-cameraX)*.085;
@@ -3627,35 +3633,36 @@ let Kolobok3D; try { Kolobok3D = (() => {
       if(boss&&boss.alive!==false&&Number.isFinite(boss.x)){const x=(boss.x-camera)/100,y=.9+Math.max(0,(GROUND_Y-40-(boss.y||GROUND_Y-40))/100);draw('sphere',x,y,0,.92,1.0,.75,[.38,.24,.22],0);draw('cone',x-.42,y+1.05,0,.24,.55,.24,[.23,.18,.15],-.3);draw('cone',x+.42,y+1.05,0,.24,.55,.24,[.23,.18,.15],.3);}
       // Kolobok: articulated procedural body, limbs, expressive face and selected weapon.
       if(player&&gamePhase!=='cutscene'){
+        const heroDraw=(...a)=>{a[3]+=heroZ;heroDraw(...a);};
         const x=pX,y=.65+airborne,bob=Math.sin((player.t||frameNo)*.12)*.025,walk=(keys.left||keys.right)?Math.sin((player.walk||frameNo*.2))*.18:0;
         const heroYaw=.72;
-        draw('sphere',x,y+bob,0,.52,.52,.48,[.95,.53,.13],heroYaw);
-        draw('sphere',x+.18,y+.16,.49,.105,.13,.06,[1,.98,.86],heroYaw);
-        draw('sphere',x+.205,y+.16,.55,.048,.065,.025,[.08,.06,.04],heroYaw);
-        draw('sphere',x-.14,y+.16,.49,.105,.13,.06,[1,.98,.86],heroYaw);
-        draw('sphere',x-.115,y+.16,.55,.048,.065,.025,[.08,.06,.04],heroYaw);
+        heroDraw('sphere',x,y+bob,0,.52,.52,.48,[.95,.53,.13],heroYaw);
+        heroDraw('sphere',x+.18,y+.16,.49,.105,.13,.06,[1,.98,.86],heroYaw);
+        heroDraw('sphere',x+.205,y+.16,.55,.048,.065,.025,[.08,.06,.04],heroYaw);
+        heroDraw('sphere',x-.14,y+.16,.49,.105,.13,.06,[1,.98,.86],heroYaw);
+        heroDraw('sphere',x-.115,y+.16,.55,.048,.065,.025,[.08,.06,.04],heroYaw);
         // Catchlights, warm cheeks and expressive brows give the hero a polished animated face.
-        draw('sphere',x-.17,y+.205,.585,.018,.024,.012,[1,1,1],heroYaw);draw('sphere',x+.15,y+.205,.585,.018,.024,.012,[1,1,1],heroYaw);
-        draw('sphere',x-.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);draw('sphere',x+.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);
-        draw('cube',x-.15,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw+walk*.12);draw('cube',x+.16,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw-walk*.12);
-        draw('sphere',x+.02,y-.12,.50,.12,.045,.025,[.24,.07,.035],heroYaw);
-        draw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],heroYaw+walk);
-        draw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],heroYaw-walk);
-        draw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],heroYaw-walk*.7);
-        draw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],heroYaw+walk*.7);
+        heroDraw('sphere',x-.17,y+.205,.585,.018,.024,.012,[1,1,1],heroYaw);heroDraw('sphere',x+.15,y+.205,.585,.018,.024,.012,[1,1,1],heroYaw);
+        heroDraw('sphere',x-.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);heroDraw('sphere',x+.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],heroYaw);
+        heroDraw('cube',x-.15,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw+walk*.12);heroDraw('cube',x+.16,y+.34,.48,.13,.025,.025,[.36,.16,.07],heroYaw-walk*.12);
+        heroDraw('sphere',x+.02,y-.12,.50,.12,.045,.025,[.24,.07,.035],heroYaw);
+        heroDraw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],heroYaw+walk);
+        heroDraw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],heroYaw-walk);
+        heroDraw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],heroYaw-walk*.7);
+        heroDraw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],heroYaw+walk*.7);
         // Boots, articulated joints and gloves add readable silhouette at phone scale.
-        draw('sphere',x-.30,y-.66+walk,0,.19,.105,.23,[.20,.13,.09],heroYaw+walk*.35);draw('sphere',x+.30,y-.66-walk,0,.19,.105,.23,[.20,.13,.09],heroYaw-walk*.35);
-        draw('sphere',x-.57,y-.20+walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);draw('sphere',x+.57,y-.20-walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);
-        draw('sphere',x-.29,y-.39+walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);draw('sphere',x+.29,y-.39-walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);
+        heroDraw('sphere',x-.30,y-.66+walk,0,.19,.105,.23,[.20,.13,.09],heroYaw+walk*.35);heroDraw('sphere',x+.30,y-.66-walk,0,.19,.105,.23,[.20,.13,.09],heroYaw-walk*.35);
+        heroDraw('sphere',x-.57,y-.20+walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);heroDraw('sphere',x+.57,y-.20-walk,0,.15,.13,.15,[.91,.86,.72],heroYaw);
+        heroDraw('sphere',x-.29,y-.39+walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);heroDraw('sphere',x+.29,y-.39-walk,0,.105,.10,.11,[.70,.31,.10],heroYaw);
         // Metal weapon with a warm specular sight and dark grip.
-        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.24,.27,.31],heroYaw);
-        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.10,.11,.13],heroYaw);
-        draw('cube',x+.68,y+.095,.12,.27,.018,.035,[.66,.72,.76],heroYaw);
+        heroDraw('cube',x+.67,y-.03,.12,.36,.10,.10,[.24,.27,.31],heroYaw);
+        heroDraw('cube',x+.92,y-.03,.12,.08,.15,.13,[.10,.11,.13],heroYaw);
+        heroDraw('cube',x+.68,y+.095,.12,.27,.018,.035,[.66,.72,.76],heroYaw);
         // Ground contact shadow.
-        draw('sphere',x,.015,.05,.70,.025,.42,[.07,.08,.07],0);draw('sphere',x-.03,.025,.02,.49,.018,.30,[.16,.14,.10],0);
+        draw('sphere',x,.015,heroZ+.05,.70,.025,.42,[.07,.08,.07],0);draw('sphere',x-.03,.025,heroZ+.02,.49,.018,.30,[.16,.14,.10],0);
       }
       // Projectiles.
-      if(Array.isArray(bullets))for(let i=0;i<bullets.length;i++){const b=bullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,0,.09,.09,.09,[1,.82,.22],0);}
+      if(Array.isArray(bullets))for(let i=0;i<bullets.length;i++){const b=bullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,(b.depth||0),.09,.09,.09,[1,.82,.22],0);}
       if(Array.isArray(enemyBullets))for(let i=0;i<enemyBullets.length;i++){const b=enemyBullets[i];draw('sphere',(b.x-camera)/100,(GROUND_Y-b.y)/100,0,.11,.11,.11,[.9,.22,.12],0);}
       // Atmospheric particles are capped by the original simulation.
       if(Array.isArray(particles))for(let i=0;i<Math.min(particles.length,45);i++){const p=particles[i];if(p)draw('sphere',(p.x-camera)/100,(GROUND_Y-p.y)/100,-.3,.035,.035,.035,[.82,.78,.62],0);}
@@ -3728,7 +3735,7 @@ function draw() {
 }
 
 function makeLevel() {
-  player = initAnim({x: 70, y: GROUND_Y - 19, vx: 0, vy: 0, r: 19, speed: world === 10 ? 2.2 : 3.2, facing: 1, onGround: false, health: 3, invincible: 0, jumpsLeft: 2, maxJumps: 2, lastShot: 0});
+  player = initAnim({x: 70, y: GROUND_Y - 19, vx: 0, vy: 0, depth: 0, depthV: 0, r: 19, speed: world === 10 ? 2.2 : 3.2, facing: 1, onGround: false, health: 3, invincible: 0, jumpsLeft: 2, maxJumps: 2, lastShot: 0});
   rat = initAnim({x: 10, y: GROUND_Y - 10, vx: 0, vy: 0, onGround: true, facing: 1, shootTimer: 70, alive: true, r: 10});
   bullets = [];
   enemyBullets = [];
@@ -3949,7 +3956,7 @@ function shootShotgun() {
   const now = Date.now();
   if (now - (player.lastShot || 0) < 260) return;
   player.lastShot = now;
-  for (let i = -1; i <= 1; i++) bullets.push({x: player.x + player.facing * 25, y: player.y - 7, vx: player.facing * 8, vy: i * 1.1, life: 70});
+  for (let i = -1; i <= 1; i++) bullets.push({x: player.x + player.facing * 25, y: player.y - 7, vx: player.facing * 8, vy: i * 1.1, depth: player.depth || 0, life: 70});
   soundShoot();
   triggerShake(4, 5);
   player.sq = 1.12;
@@ -3966,11 +3973,11 @@ function shootAuto() {
   if (now - (player.lastShot || 0) < (currentWeapon === 'minigun' ? 105 : 135)) return;
   player.lastShot = now;
   if (currentWeapon === 'minigun') {
-    bullets.push({x: player.x + player.facing * 30, y: player.y - 7 + rnd(-3, 3), vx: player.facing * 11, vy: rnd(-.4, .4), life: 100});
+    bullets.push({x: player.x + player.facing * 30, y: player.y - 7 + rnd(-3, 3), vx: player.facing * 11, vy: rnd(-.4, .4), depth: player.depth || 0, life: 100});
     triggerShake(1.5, 3);
     spawnParticles(player.x + player.facing * 32, player.y - 7, '#ffcc00', 2, 3, 1);
   } else {
-    bullets.push({x: player.x + player.facing * 35, y: player.y - 7, vx: player.facing * 13, vy: 0, life: 100});
+    bullets.push({x: player.x + player.facing * 35, y: player.y - 7, vx: player.facing * 13, vy: 0, depth: player.depth || 0, life: 100});
     triggerShake(2.5, 4);
     spawnParticles(player.x + player.facing * 36, player.y - 7, '#ffaa00', 3, 4, 2);
   }
@@ -4057,6 +4064,10 @@ function updatePlayer() {
     if (keys.up || isHoldingShoot) player.vy -= .4;
   }
   player.y += player.vy;
+  const depthInput=(keys.depthNear?1:0)-(keys.depthFar?1:0);
+  player.depthV=(player.depthV||0)*.68+depthInput*.105;
+  player.depth=clamp((Number.isFinite(player.depth)?player.depth:0)+player.depthV,-2.35,2.35);
+  if(!depthInput&&Math.abs(player.depthV)<.008)player.depthV=0;
   const overGap = isOverGap(player.x);
   if (world === 10) {
     if (player.y > H - player.r) {
@@ -4615,7 +4626,7 @@ function updateBullets() {
         saveProgress();
       }
     }
-    if (boss && boss.isBossLevel && bossBattle && boss.alive && Math.abs(b.x - boss.x) < 45 && Math.abs(b.y - boss.y) < 52) {
+    if (boss && boss.isBossLevel && bossBattle && boss.alive && sameDepth(b,boss) && Math.abs(b.x - boss.x) < 45 && Math.abs(b.y - boss.y) < 52) {
       boss.hp--;
       boss.hurtFlash = 12;
       b.life = 0;
@@ -4632,7 +4643,7 @@ function updateBullets() {
     if (b.grav) b.vy += b.grav;
     b.life--;
     b.angle = Math.atan2(b.vy, b.vx);
-    if (Math.abs(b.x - player.x) < 25 && Math.abs(b.y - player.y) < 25) {
+    if (sameDepth(player,b) && Math.abs(b.x - player.x) < 25 && Math.abs(b.y - player.y) < 25) {
       b.life = 0;
       hurtPlayer();
     }
@@ -4643,7 +4654,7 @@ function updateBullets() {
 function updatePickups() {
   for (let i = pickups.length - 1; i >= 0; i--) {
     const p = pickups[i];
-    if (Math.abs(player.x - p.x) < 32 && Math.abs(player.y - p.y) < 34) {
+    if (sameDepth(player,p) && Math.abs(player.x - p.x) < 32 && Math.abs(player.y - p.y) < 34) {
       if (p.type === 'apple') {
         player.health = Math.min(3, player.health + 1);
         addFloatingText(player.x - camera, player.y - 44, '+1 ❤️', '#ff6b6b');
@@ -4666,7 +4677,7 @@ function updatePickups() {
 
 function updateComicPage() {
   if (!comicPage || comicPage.taken) return;
-  if (Math.abs(player.x - comicPage.x) < 34 && Math.abs(player.y - comicPage.y) < 38) {
+  if (sameDepth(player,comicPage) && Math.abs(player.x - comicPage.x) < 34 && Math.abs(player.y - comicPage.y) < 38) {
     const pages = readComicPages();
     if (!pages[world]) {
       pages[world] = true;
@@ -4686,7 +4697,7 @@ function updateComicPage() {
 
 function updateStars() {
   for (const s of stars) {
-    if (!s.taken && Math.abs(player.x - s.x) < 32 && Math.abs(player.y - s.y) < 42) {
+    if (!s.taken && sameDepth(player,s) && Math.abs(player.x - s.x) < 32 && Math.abs(player.y - s.y) < 42) {
       s.taken = true;
       totalStars++;
       if (totalStars >= 1) unlockAchievement('first_star');
@@ -4799,6 +4810,8 @@ document.addEventListener('keydown', e => {
   A.resume();
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+  if (e.code === 'KeyQ') keys.depthFar = true;
+  if (e.code === 'KeyE') keys.depthNear = true;
   if ((e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') && !e.repeat) jump();
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = true;
   if ((e.code === 'KeyJ' || e.code === 'KeyF') && !e.repeat) startShoot();
@@ -4810,6 +4823,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('keyup', e => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  if (e.code === 'KeyQ') keys.depthFar = false;
+  if (e.code === 'KeyE') keys.depthNear = false;
   if (e.code === 'ArrowUp' || e.code === 'KeyW') keys.up = false;
   if (e.code === 'KeyJ' || e.code === 'KeyF') stopShoot();
 });
@@ -4834,6 +4849,8 @@ function bindHold(id, key) {
 
 bindHold('left', 'left');
 bindHold('right', 'right');
+bindHold('depth-far', 'depthFar');
+bindHold('depth-near', 'depthNear');
 
 function bindPress(id, down, up) {
   const b = document.getElementById(id);
@@ -4973,7 +4990,7 @@ document.addEventListener('contextmenu', e => {
 });
 
 function pauseAudioKeys() {
-  keys.left = keys.right = keys.up = false;
+  keys.left = keys.right = keys.up = keys.depthFar = keys.depthNear = false;
   stopShoot();
   playerDashing = 0;
   saveProgress();
