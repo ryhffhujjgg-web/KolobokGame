@@ -1,2 +1,0 @@
-src/com/kolobok/game/MainActivity.java
-build/gen/com/kolobok/game/R.java
