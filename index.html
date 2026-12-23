@@ -3593,6 +3593,8 @@ const Kolobok3D = (() => {
       // Procedural forest, deterministic per world and camera sector.
       const treeStart=Math.floor(camera/260)-6;
       for(let i=0;i<14;i++){const seed=(i+treeStart+world*13+100)*17;const wx=(treeStart+i)*2.6;const x=wx-camera/100+Math.sin(seed)*.35,z=-4.8+Math.cos(seed*.7)*1.6;const size=.72+((seed%7)+7)%7*.055;tree(x,z,size,world===9||world===15?[.35,.16,.08]:[.12+sky[0]*.08,.29+ground[1]*.3,.12+ground[2]*.2]);}
+      // Small world props create scale, foreground depth and a more authored environment.
+      for(let i=0;i<12;i++){const seed=(treeStart+i+world*19+311)*23;const wx=(treeStart+i)*3.05;const x=wx-camera/100+Math.sin(seed)*.5,z=-1.9+Math.cos(seed*.43)*.65;const rock=world===9||world===15?[.32,.22,.17]:[.31+ground[0]*.18,.29+ground[1]*.12,.22+ground[2]*.12];draw('sphere',x,.04,z,.22+(i%3)*.06,.12+(i%2)*.05,.20,rock,seed*.01);if(i%3===0){draw('cone',x+.26,.25,z,.09,.24,.09,[.24,.43,.19],.1);draw('cone',x+.26,.43,z,.065,.19,.065,[.31,.53,.23],.1);}}
       // Sun and soft cloud clusters.
       draw('sphere',pX+7,8,-9,1.0,1.0,1.0,[1.0,.86,.54],0);
       for(let i=0;i<4;i++){const x=pX-10+i*7+Math.sin(frameNo*.002+i)*.3;draw('sphere',x,7.2+(i%2)*.7,-8,1.8,.34,.7,[.86,.9,.92],0);draw('sphere',x+.8,7.45+(i%2)*.7,-8,1.25,.42,.7,[.9,.93,.95],0);}
@@ -3617,13 +3619,23 @@ const Kolobok3D = (() => {
         draw('sphere',x+.205,y+.16,.55,.048,.065,.025,[.08,.06,.04],0);
         draw('sphere',x-.14,y+.16,.49,.105,.13,.06,[1,.98,.86],0);
         draw('sphere',x-.115,y+.16,.55,.048,.065,.025,[.08,.06,.04],0);
+        // Catchlights, warm cheeks and expressive brows give the hero a polished animated face.
+        draw('sphere',x-.17,y+.205,.585,.018,.024,.012,[1,1,1],0);draw('sphere',x+.15,y+.205,.585,.018,.024,.012,[1,1,1],0);
+        draw('sphere',x-.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],0);draw('sphere',x+.34,y-.015,.43,.075,.045,.025,[.95,.28,.18],0);
+        draw('cube',x-.15,y+.34,.48,.13,.025,.025,[.36,.16,.07],walk*.12);draw('cube',x+.16,y+.34,.48,.13,.025,.025,[.36,.16,.07],-walk*.12);
         draw('sphere',x+.02,y-.12,.50,.12,.045,.025,[.24,.07,.035],0);
         draw('sphere',x-.29,y-.42+walk,0,.14,.27,.14,[.36,.19,.09],walk);
         draw('sphere',x+.29,y-.42-walk,0,.14,.27,.14,[.36,.19,.09],-walk);
         draw('sphere',x-.49,y-.02+walk,0,.13,.29,.13,[.94,.48,.12],-walk*.7);
         draw('sphere',x+.49,y-.02-walk,0,.13,.29,.13,[.94,.48,.12],walk*.7);
-        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.20,.20,.22],0);
-        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.12,.12,.14],0);
+        // Boots, articulated joints and gloves add readable silhouette at phone scale.
+        draw('sphere',x-.30,y-.66+walk,0,.19,.105,.23,[.20,.13,.09],walk*.35);draw('sphere',x+.30,y-.66-walk,0,.19,.105,.23,[.20,.13,.09],-walk*.35);
+        draw('sphere',x-.57,y-.20+walk,0,.15,.13,.15,[.91,.86,.72],0);draw('sphere',x+.57,y-.20-walk,0,.15,.13,.15,[.91,.86,.72],0);
+        draw('sphere',x-.29,y-.39+walk,0,.105,.10,.11,[.70,.31,.10],0);draw('sphere',x+.29,y-.39-walk,0,.105,.10,.11,[.70,.31,.10],0);
+        // Metal weapon with a warm specular sight and dark grip.
+        draw('cube',x+.67,y-.03,.12,.36,.10,.10,[.24,.27,.31],0);
+        draw('cube',x+.92,y-.03,.12,.08,.15,.13,[.10,.11,.13],0);
+        draw('cube',x+.68,y+.095,.12,.27,.018,.035,[.66,.72,.76],0);
         // Ground contact shadow.
         draw('sphere',x,.015,.05,.70,.025,.42,[.07,.08,.07],0);draw('sphere',x-.03,.025,.02,.49,.018,.30,[.16,.14,.10],0);
       }
