@@ -230,7 +230,14 @@ const oldMake=makeLevel,oldLoad=loadProgress;
 makeLevel=function(){if(oldMake)oldMake();reset();};
 saveProgress=save;loadProgress=function(){if(load())return true;if(oldLoad)oldLoad();reset();return true;};deleteSave=clear;updateInfo=hud;
 jump=function(){jumpQueued=true;};dash=function(){dashQueued=true;};startShoot=function(){shootHeld=true;};stopShoot=function(){shootHeld=false;};
-draw=render;update=update3DFrame;window.KolobokTrue3D={ready:true,render,getState:()=>state};
+// Publish the renderer under the API consumed by the game's main draw() function.
+ const rendererApi={ready:true,render,getState:()=>state,getDiagnostics:()=>({
+   canvasWidth:canvas.width,canvasHeight:canvas.height,clientWidth:canvas.clientWidth,
+   clientHeight:canvas.clientHeight,contextLost:gl.isContextLost(),glError:gl.getError()
+ })};
+ window.Kolobok3D=rendererApi;
+ window.KolobokTrue3D=rendererApi;
+ update=update3DFrame;
 const bind3DPress=(id,down,up)=>{const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopImmediatePropagation();if(b.setPointerCapture)try{b.setPointerCapture(e.pointerId);}catch(_){}down();},true);const release=e=>{e.preventDefault();e.stopImmediatePropagation();if(up)up();};b.addEventListener('pointerup',release,true);b.addEventListener('pointercancel',release,true);b.addEventListener('lostpointercapture',release,true);};
 bind3DPress('jump',()=>{jumpQueued=true;},null);bind3DPress('dash',()=>{dashQueued=true;},null);bind3DPress('shoot',()=>{shootHeld=true;},()=>{shootHeld=false;});
 if(legacy)legacy.style.display='none';canvas.style.display='block';
@@ -270,10 +277,18 @@ document.getElementById('depth-far').title='Движение вперёд';docum
    keys.left=nx< -dead;keys.right=nx>dead;keys.depthFar=ny< -dead;keys.depthNear=ny>dead;
  }
  if(stick){
-   stick.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();stickPointer=e.pointerId;try{stick.setPointerCapture(e.pointerId);}catch(_){}moveStick(e);});
-   stick.addEventListener('pointermove',e=>{if(e.pointerId===stickPointer){e.preventDefault();moveStick(e);}});
+   // Track the finger at document level to avoid Android WebView pointer-capture quirks.
+   stick.addEventListener('pointerdown',e=>{
+     e.preventDefault();e.stopPropagation();stickPointer=e.pointerId;
+     if(stick.setPointerCapture)try{stick.setPointerCapture(e.pointerId);}catch(_){}
+     moveStick(e);
+   },{passive:false});
+   document.addEventListener('pointermove',e=>{
+     if(e.pointerId===stickPointer){e.preventDefault();moveStick(e);}
+   },{passive:false});
    const endStick=e=>{if(e.pointerId===stickPointer){e.preventDefault();releaseStick();}};
-   stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);stick.addEventListener('lostpointercapture',releaseStick);
+   document.addEventListener('pointerup',endStick,{passive:false});
+   document.addEventListener('pointercancel',endStick,{passive:false});
  }
  // Familiar third-person keyboard layout: WASD/arrows move, Space jumps.
  document.addEventListener('keydown',e=>{
@@ -305,5 +320,15 @@ document.getElementById('depth-far').title='Движение вперёд';docum
  },true);
  window.addEventListener('blur',releaseStick);
 const hint=document.querySelector('.menu-hint');if(hint)hint.innerHTML='◀ ▶ — влево и вправо · ▲ ▼ — вперёд и назад · ПРЫЖОК<br>J / 🔫 — стрелять · SHIFT / ⚡ — рывок · P — пауза<br>Камера от третьего лица · свободное перемещение по трёхмерному миру';
-reset();render();window.addEventListener('resize',render,{passive:true});
+reset();
+ try{render();}catch(err){
+   if(message){message.style.display='block';message.textContent='Ошибка 3D-рендера: '+(err&&err.message?err.message:String(err));}
+   throw err;
+ }
+ window.addEventListener('resize',()=>{try{render();}catch(err){if(message){message.style.display='block';message.textContent='Ошибка 3D: '+err.message;}}},{passive:true});
+ canvas.addEventListener('webglcontextlost',e=>{
+   e.preventDefault();
+   if(message){message.style.display='block';message.textContent='3D-графика остановлена: WebGL потерял контекст. Перезапустите уровень.';}
+ });
+
 })();
