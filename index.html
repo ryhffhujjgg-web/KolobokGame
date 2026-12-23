@@ -3668,12 +3668,13 @@ let Kolobok3D; try { Kolobok3D = (() => {
       if(Array.isArray(particles))for(let i=0;i<Math.min(particles.length,45);i++){const p=particles[i];if(p)draw('sphere',(p.x-camera)/100,(GROUND_Y-p.y)/100,-.3,.035,.035,.035,[.82,.78,.62],0);}
       // Weather layer: falling snow/rain is represented by fine 3D streaks.
       if(Array.isArray(weather))for(let i=0;i<Math.min(weather.length,55);i++){const w=weather[i];if(w&&Number.isFinite(w.x))draw('cube',pX+((w.x-camera)%16)/100,5-(i%9)*.55,-.7,.012,.16,.012,worlds[world].weather==='snow'?[.9,.96,1]:[.45,.62,.78],0);}
-    }catch(err){console.error('Kolobok 3D renderer:',err);canvas.style.display='none';const old=document.getElementById('game');if(old)old.style.display='block';}
+    }catch(err){console.error('Kolobok 3D renderer:',err);canvas.style.display='none';const old=document.getElementById('game');if(old)old.style.display='block';if(window.Kolobok3D)window.Kolobok3D.ready=false;document.querySelectorAll('.depth-ctrl').forEach(b=>b.style.display='none');}
   }
   window.addEventListener('resize',resize,{passive:true});
   return {ready:true,render:render,gl:gl};
 })(); } catch(initError) { console.error('Kolobok 3D initialization:',initError); const fallbackCanvas=document.getElementById('game3d'); if(fallbackCanvas) fallbackCanvas.style.display='none'; const legacyCanvas=document.getElementById('game'); if(legacyCanvas) legacyCanvas.style.display='block'; Kolobok3D={ready:false,render:function(){}}; }
 window.Kolobok3D=Kolobok3D;
+if(!Kolobok3D.ready)document.querySelectorAll('.depth-ctrl').forEach(b=>b.style.display='none');
 
 function draw() {
   if (window.Kolobok3D && window.Kolobok3D.ready) {
@@ -4066,7 +4067,7 @@ function updatePlayer() {
     if (keys.up || isHoldingShoot) player.vy -= .4;
   }
   player.y += player.vy;
-  const depthInput=(keys.depthNear?1:0)-(keys.depthFar?1:0);
+  const depthInput=window.Kolobok3D&&window.Kolobok3D.ready?((keys.depthNear?1:0)-(keys.depthFar?1:0)):0;
   player.depthV=(player.depthV||0)*.68+depthInput*.105;
   player.depth=clamp((Number.isFinite(player.depth)?player.depth:0)+player.depthV,-2.35,2.35);
   if(!depthInput&&Math.abs(player.depthV)<.008)player.depthV=0;
